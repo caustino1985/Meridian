@@ -9,12 +9,17 @@ import com.example.core.data.CounterpartyManifestCatalog
 import com.example.core.data.EnterpriseRepository
 import com.example.core.data.ProtocolRepository
 import com.example.core.data.UiState
+import com.example.core.network.Sec13fSnapshotResult
+import com.example.core.network.SecEdgarClient
 import com.example.core.network.UkParliamentClient
 import com.example.core.protocol.ChainVerificationReport
+import com.example.core.protocol.CompiledSeseMessage
 import com.example.core.protocol.CusipAndQuantEngine
 import com.example.core.protocol.CusipVerificationResult
 import com.example.core.protocol.DyreoAllocationSummary
 import com.example.core.protocol.EnvelopeProtocol
+import com.example.core.protocol.Form13fAndSeseEngine
+import com.example.core.protocol.Iso20022SeseType
 import com.example.core.protocol.MortarPriorityResult
 import com.example.core.protocol.ParliamentContact
 import com.example.core.protocol.ProtocolBlock
@@ -46,6 +51,7 @@ class ProtocolViewModel(
   private val protocolRepository: ProtocolRepository,
   private val auditRepository: EnterpriseRepository,
   private val parliamentClient: UkParliamentClient = UkParliamentClient(),
+  private val secEdgarClient: SecEdgarClient = SecEdgarClient(),
   val currentUserId: String,
   private val auth: FirebaseAuth = Firebase.auth,
 ) : ViewModel() {
@@ -135,6 +141,32 @@ class ProtocolViewModel(
 
   private val _isFetchingParliament = MutableStateFlow(false)
   val isFetchingParliament: StateFlow<Boolean> = _isFetchingParliament.asStateFlow()
+
+  // --- Tokenless SEC EDGAR 13F & ISO 20022 sese.023 / sese.025 ---
+  private val _sec13fSnapshot = MutableStateFlow<Sec13fSnapshotResult?>(null)
+  val sec13fSnapshot: StateFlow<Sec13fSnapshotResult?> = _sec13fSnapshot.asStateFlow()
+
+  private val _sec13fError = MutableStateFlow<String?>(null)
+  val sec13fError: StateFlow<String?> = _sec13fError.asStateFlow()
+
+  private val _isFetchingSec = MutableStateFlow(false)
+  val isFetchingSec: StateFlow<Boolean> = _isFetchingSec.asStateFlow()
+
+  private val _compiledSese = MutableStateFlow(
+    Form13fAndSeseEngine.compileIso20022Sese023(
+      messageId = "MRD-AAPL-SESE023",
+      cusip9 = "037833100",
+      quantity = 1000L,
+      deliveringBic = "BKTRUS33XXX",
+      receivingBic = "DTCYUS33XXX",
+      settlementDateIso = "2027-01-05",
+      movementType = Iso20022SeseType.SESE_023_RECE,
+    )
+  )
+  val compiledSese: StateFlow<CompiledSeseMessage> = _compiledSese.asStateFlow()
+
+  private val _seseError = MutableStateFlow<String?>(null)
+  val seseError: StateFlow<String?> = _seseError.asStateFlow()
 
   fun clearFeedback() {
     _feedback.value = null
@@ -384,6 +416,125 @@ class ProtocolViewModel(
         }
       _isFetchingParliament.value = false
     }
+  }
+
+  fun fetchSec13fSnapshot(cikQuery: String) {
+    viewModelScope.launch {
+      _isFetchingSec.value = true
+      _sec13fError.value = null
+      secEdgarClient.fetch13fSnapshotAndDiff(cikQuery)
+        .onSuccess { snap ->
+          _sec13fSnapshot.value = snap
+          val count = snap.currentHoldings.size
+          val diffInfo = snap.diffResult?.let { " · Q-o-Q ${it.newPositions.size} new / ${it.exitedPositions.size} exit" }.orEmpty()
+          _feedback.value = "Loaded ${snap.summary.entityName}: $count 13F positions$diffInfo."
+        }
+        .onFailure { err ->
+          val msg = err.localizedMessage ?: "Failed to query SEC EDGAR."
+          _sec13fError.value = msg
+          _feedback.value = "SEC EDGAR notice: $msg"
+        }
+      _isFetchingSec.value = false
+    }
+  }
+
+  fun sealSec13fDiffBlock() {
+    val snap = _sec13fSnapshot.value ?: return
+    val diff = snap.diffResult ?: return
+    val blocks = (protocolBlocksState.value as? UiState.Success)?.data.orEmpty()
+    val payload = "${snap.summary.cik10}|${diff.priorFilingDate}|${diff.currentFilingDate}|${diff.diffDigestSha256}"
+    sealBlockInternal(
+      existingBlocks = blocks,
+      eventType = "SEC_13F_QOQ_DIFF",
+      standard = ProtocolBlockStandard.ISO_20022,
+      symbol = snap.summary.tickers.firstOrNull() ?: "CIK${snap.summary.cik10.takeLast(4)}",
+      payloadCanonical = payload,
+      summary = "13F diff ${diff.priorFilingDate} -> ${diff.currentFilingDate}: +${diff.newPositions.size} new, -${diff.exitedPositions.size} exit (${snap.summary.entityName}).",
+    )
+  }
+
+  fun compileSeseMessage(
+    type: Iso20022SeseType,
+    messageId: String,
+    cusip9: String,
+    quantity: Long,
+    deliveringBic: String,
+    receivingBic: String,
+    settlementDateIso: String,
+    statusCode: String,
+  ) {
+    runCatching {
+      when (type) {
+        Iso20022SeseType.SESE_025_CONF -> Form13fAndSeseEngine.compileIso20022Sese025(
+          messageId = messageId,
+          cusip9 = cusip9,
+          settledQuantity = quantity,
+          deliveringBic = deliveringBic,
+          receivingBic = receivingBic,
+          effectiveDateIso = settlementDateIso,
+          statusCode = statusCode,
+        )
+        Iso20022SeseType.SESE_023_DELI, Iso20022SeseType.SESE_023_RECE -> Form13fAndSeseEngine.compileIso20022Sese023(
+          messageId = messageId,
+          cusip9 = cusip9,
+          quantity = quantity,
+          deliveringBic = deliveringBic,
+          receivingBic = receivingBic,
+          settlementDateIso = settlementDateIso,
+          movementType = type,
+        )
+      }
+    }.onSuccess { compiled ->
+      _seseError.value = null
+      _compiledSese.value = compiled
+      _feedback.value = "Compiled ${compiled.messageType.code} (${compiled.derivedIsin})."
+    }.onFailure { err ->
+      _seseError.value = err.localizedMessage ?: "Validation error compiling ISO 20022 sese payload."
+    }
+  }
+
+  fun saveCompiledSeseEnvelope() {
+    val msg = _compiledSese.value
+    val blocks = (protocolBlocksState.value as? UiState.Success)?.data.orEmpty()
+    val headHash = blocks.lastOrNull()?.blockHash ?: CusipAndQuantEngine.GENESIS_HASH
+    val cid = WireProtocolEngine.computeOsipCid(msg.xmlPayload, listOf(headHash))
+    viewModelScope.launch {
+      _isBusy.value = true
+      protocolRepository.saveProtocolEnvelope(
+        instrumentSymbol = msg.cusip9,
+        sourceProtocol = EnvelopeProtocol.REST,
+        targetProtocol = EnvelopeProtocol.ISO_20022,
+        wirePayload = msg.xmlPayload,
+        checksumStatus = msg.schemaNote,
+        cidDigest = cid,
+      ).onSuccess { id ->
+        auditRepository.recordAuditLog(
+          actorName = actorName(),
+          action = AuditAction.PROTOCOL_ENVELOPE_TRANSLATED,
+          targetType = "PROTOCOL_ENVELOPE",
+          targetId = id,
+          summary = "Staged ${msg.messageType.code} for CUSIP ${msg.cusip9} / ISIN ${msg.derivedIsin}.",
+          severity = AuditSeverity.INFO,
+        )
+        _feedback.value = "Saved ${msg.messageType.code} envelope to Firestore."
+      }.onFailure {
+        _feedback.value = it.localizedMessage ?: "Failed to save ISO 20022 sese envelope."
+      }
+      _isBusy.value = false
+    }
+  }
+
+  fun sealCompiledSeseBlock() {
+    val msg = _compiledSese.value
+    val blocks = (protocolBlocksState.value as? UiState.Success)?.data.orEmpty()
+    sealBlockInternal(
+      existingBlocks = blocks,
+      eventType = "ISO20022_${msg.messageType.code.uppercase().replace('.', '_')}",
+      standard = ProtocolBlockStandard.ISO_20022,
+      symbol = msg.cusip9,
+      payloadCanonical = msg.xmlPayload,
+      summary = "Sealed ${msg.messageType.code} (${msg.derivedIsin}) digest ${msg.sha256Digest.take(12)}.",
+    )
   }
 
   private fun <T> Flow<T>.asUiState(fallback: String): Flow<UiState<T>> =

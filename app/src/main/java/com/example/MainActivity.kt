@@ -68,6 +68,7 @@ import com.example.core.data.ProtocolRepository
 import com.example.ui.EnterpriseViewModel
 import com.example.ui.ExtensionViewModel
 import com.example.ui.ProtocolViewModel
+import com.example.ui.TransportSecurityViewModel
 import com.example.ui.screens.AccessScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.HousingAidScreen
@@ -218,6 +219,23 @@ private fun MeridianAuthenticatedShell(
     },
   )
 
+  val transportViewModel: TransportSecurityViewModel = viewModel(
+    key = "transport_${user.uid}",
+    factory = viewModelFactory {
+      initializer {
+        val app = checkNotNull(this[APPLICATION_KEY]) {
+          "APPLICATION_KEY missing from CreationExtras"
+        }
+        val databaseId = app.getString(R.string.firestore_database_id)
+        val db = FirebaseFirestore.getInstance(databaseId)
+        TransportSecurityViewModel(
+          application = app,
+          auditRepository = EnterpriseRepository(db),
+        )
+      }
+    },
+  )
+
   val profileState by viewModel.profileState.collectAsStateWithLifecycle()
   val activeRole by viewModel.activeRole.collectAsStateWithLifecycle()
   val tokenSnapshot by viewModel.tokenSnapshot.collectAsStateWithLifecycle()
@@ -250,6 +268,20 @@ private fun MeridianAuthenticatedShell(
   val protoFeedback by protocolViewModel.feedback.collectAsStateWithLifecycle()
   val protoBusy by protocolViewModel.isBusy.collectAsStateWithLifecycle()
   val isFetchingParliament by protocolViewModel.isFetchingParliament.collectAsStateWithLifecycle()
+  val sec13fSnapshot by protocolViewModel.sec13fSnapshot.collectAsStateWithLifecycle()
+  val sec13fError by protocolViewModel.sec13fError.collectAsStateWithLifecycle()
+  val isFetchingSec by protocolViewModel.isFetchingSec.collectAsStateWithLifecycle()
+  val compiledSese by protocolViewModel.compiledSese.collectAsStateWithLifecycle()
+  val seseError by protocolViewModel.seseError.collectAsStateWithLifecycle()
+
+  val i2pPolicy by transportViewModel.policy.collectAsStateWithLifecycle()
+  val i2pProbeStatus by transportViewModel.probeStatus.collectAsStateWithLifecycle()
+  val enclaveReport by transportViewModel.enclaveReport.collectAsStateWithLifecycle()
+  val pqcReport by transportViewModel.pqcReport.collectAsStateWithLifecycle()
+  val enclaveAttestation by transportViewModel.attestation.collectAsStateWithLifecycle()
+  val transportEvents by transportViewModel.telemetryEvents.collectAsStateWithLifecycle()
+  val isProbingTransport by transportViewModel.isProbing.collectAsStateWithLifecycle()
+  val transportFeedback by transportViewModel.transportFeedback.collectAsStateWithLifecycle()
 
   val snackbarHostState = remember { SnackbarHostState() }
   LaunchedEffect(bannerMessage) {
@@ -268,6 +300,12 @@ private fun MeridianAuthenticatedShell(
     protoFeedback?.let { msg ->
       snackbarHostState.showSnackbar(msg)
       protocolViewModel.clearFeedback()
+    }
+  }
+  LaunchedEffect(transportFeedback) {
+    transportFeedback?.let { msg ->
+      snackbarHostState.showSnackbar(msg)
+      transportViewModel.clearFeedback()
     }
   }
 
@@ -403,6 +441,18 @@ private fun MeridianAuthenticatedShell(
                 mortarResult = mortarResult,
                 chainReport = chainReport,
                 parliamentContacts = parliamentContacts,
+                sec13fSnapshot = sec13fSnapshot,
+                sec13fError = sec13fError,
+                isFetchingSec = isFetchingSec,
+                compiledSese = compiledSese,
+                seseError = seseError,
+                i2pPolicy = i2pPolicy,
+                i2pProbeStatus = i2pProbeStatus,
+                enclaveReport = enclaveReport,
+                pqcReport = pqcReport,
+                enclaveAttestation = enclaveAttestation,
+                transportEvents = transportEvents,
+                isProbingTransport = isProbingTransport,
                 isBusy = protoBusy,
                 isFetchingParliament = isFetchingParliament,
                 onNavigateBack = {
@@ -423,6 +473,14 @@ private fun MeridianAuthenticatedShell(
                 onEvaluateMortar = protocolViewModel::evaluateMortar,
                 onVerifyChain = protocolViewModel::verifyLedgerChain,
                 onSearchParliament = protocolViewModel::fetchLiveParliament,
+                onFetchSec13f = protocolViewModel::fetchSec13fSnapshot,
+                onSealSecDiff = protocolViewModel::sealSec13fDiffBlock,
+                onCompileSese = protocolViewModel::compileSeseMessage,
+                onSaveSeseEnvelope = protocolViewModel::saveCompiledSeseEnvelope,
+                onSealSeseBlock = protocolViewModel::sealCompiledSeseBlock,
+                onUpdateI2pPolicy = transportViewModel::updatePolicy,
+                onProbeI2p = transportViewModel::probeI2pTunnels,
+                onRunEnclaveSelfTest = transportViewModel::runHardwareAndPqcSelfTest,
               )
             }
             composable(ROUTE_HOUSING) {

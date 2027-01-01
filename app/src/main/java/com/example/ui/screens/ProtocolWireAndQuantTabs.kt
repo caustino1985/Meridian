@@ -590,6 +590,19 @@ private fun CusipNormalizerCard(
               "Base8: ${cusipResult.base8} · Weighted Digit Sum: ${cusipResult.totalWeightedDigitSum} · Mod-10 Remainder: ${cusipResult.totalWeightedDigitSum % 10} · Calc Check: ${cusipResult.calculatedCheckDigit}",
               style = MaterialTheme.typography.bodySmall,
             )
+            val derivedIsin = remember(cusipResult.canonicalCusip9) {
+              runCatching {
+                com.example.core.protocol.Form13fAndSeseEngine.cusipToIsin(cusipResult.canonicalCusip9)
+              }.getOrNull()
+            }
+            if (derivedIsin != null) {
+              Text(
+                "Derived US ISIN (Canonical): $derivedIsin",
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = FontFamily.Monospace,
+                color = StatusGreen,
+              )
+            }
             Text(
               cusipResult.steps.joinToString(" | ") { "${it.character}(${it.baseValue}×${it.weight}=${it.product}->${it.digitSum})" },
               style = MaterialTheme.typography.labelSmall,

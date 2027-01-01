@@ -45,16 +45,26 @@ import androidx.compose.ui.unit.dp
 import com.example.core.data.CounterpartyManifestCatalog
 import com.example.core.data.FinancialInstrument
 import com.example.core.data.UiState
+import com.example.core.network.Sec13fSnapshotResult
 import com.example.core.protocol.ChainVerificationReport
+import com.example.core.protocol.CompiledSeseMessage
 import com.example.core.protocol.CusipVerificationResult
 import com.example.core.protocol.DyreoAllocationSummary
 import com.example.core.protocol.EnvelopeProtocol
+import com.example.core.protocol.Iso20022SeseType
 import com.example.core.protocol.MortarPriorityResult
 import com.example.core.protocol.ParliamentContact
 import com.example.core.protocol.ProtocolBlock
 import com.example.core.protocol.ProtocolEnvelope
 import com.example.core.protocol.QuantSuiteOutput
 import com.example.core.protocol.TranslatedEnvelopeResult
+import com.example.core.security.EnclaveAttestationResult
+import com.example.core.security.HardwareEnclaveReport
+import com.example.core.security.I2pProbeStatus
+import com.example.core.security.I2pTransportPolicy
+import com.example.core.security.I2pTunnelMode
+import com.example.core.security.PqcDriverReport
+import com.example.core.security.TransportAuditEvent
 import com.example.core.ui.ErrorBannerCard
 import com.example.core.ui.MetricCard
 import com.example.ui.theme.StatusGreen
@@ -74,6 +84,18 @@ fun ProtocolInteroperabilityScreen(
   mortarResult: MortarPriorityResult,
   chainReport: ChainVerificationReport?,
   parliamentContacts: List<ParliamentContact>,
+  sec13fSnapshot: Sec13fSnapshotResult?,
+  sec13fError: String?,
+  isFetchingSec: Boolean,
+  compiledSese: CompiledSeseMessage,
+  seseError: String?,
+  i2pPolicy: I2pTransportPolicy,
+  i2pProbeStatus: I2pProbeStatus,
+  enclaveReport: HardwareEnclaveReport,
+  pqcReport: PqcDriverReport,
+  enclaveAttestation: EnclaveAttestationResult?,
+  transportEvents: List<TransportAuditEvent>,
+  isProbingTransport: Boolean,
   isBusy: Boolean,
   isFetchingParliament: Boolean,
   onNavigateBack: () -> Unit,
@@ -94,6 +116,33 @@ fun ProtocolInteroperabilityScreen(
   onEvaluateMortar: (charlson: Int, age: Int, adi: Int, uninsured: Boolean, daysWaiting: Int) -> Unit,
   onVerifyChain: () -> Unit,
   onSearchParliament: (query: String, houseFilter: Int?) -> Unit,
+  onFetchSec13f: (String) -> Unit,
+  onSealSecDiff: () -> Unit,
+  onCompileSese: (
+    type: Iso20022SeseType,
+    messageId: String,
+    cusip9: String,
+    quantity: Long,
+    deliveringBic: String,
+    receivingBic: String,
+    settlementDateIso: String,
+    statusCode: String,
+  ) -> Unit,
+  onSaveSeseEnvelope: () -> Unit,
+  onSealSeseBlock: () -> Unit,
+  onUpdateI2pPolicy: (
+    enforceI2p: Boolean,
+    proxyHost: String,
+    httpPort: Int,
+    socksPort: Int,
+    samPort: Int,
+    tunnelMode: I2pTunnelMode,
+    requireTls13: Boolean,
+    requireNativePqcGate: Boolean,
+    requireEnclaveSig: Boolean,
+  ) -> Unit,
+  onProbeI2p: () -> Unit,
+  onRunEnclaveSelfTest: () -> Unit,
 ) {
   BackHandler(onBack = onNavigateBack)
   val context = LocalContext.current
@@ -163,7 +212,7 @@ fun ProtocolInteroperabilityScreen(
           ) {
             Icon(Icons.Outlined.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
             Text(
-              "Deterministic cross-protocol wire translation, ANSI Mod-10 CUSIP verification, DYREO 4-tranche waterfall allocation, and tamper-evident SHA-256 chain sealing.",
+              "Deterministic wire translation, CUSIP P-1, 31 algos, and ${if (i2pPolicy.enforceI2pOutsideVault) "I2P Fail-Closed" else "Direct"} TLS 1.3 + ${enclaveReport.activeBackingLevel.label} out-of-vault guard.",
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
@@ -202,6 +251,8 @@ fun ProtocolInteroperabilityScreen(
             "CUSIP & 31-Algo",
             "OSI-P & DYREO",
             "13F & Parliament",
+            "SEC 13F & sese.023",
+            "I2P · TLS 1.3 · PQC",
           ).forEachIndexed { idx, label ->
             FilterChip(
               selected = selectedTab == idx,
@@ -263,7 +314,7 @@ fun ProtocolInteroperabilityScreen(
           onVerifyChain = onVerifyChain,
         )
 
-        else -> counterpartiesAndParliamentTabContent(
+        3 -> counterpartiesAndParliamentTabContent(
           parliamentContacts = parliamentContacts,
           isFetchingParliament = isFetchingParliament,
           onSearchParliament = onSearchParliament,
@@ -273,6 +324,34 @@ fun ProtocolInteroperabilityScreen(
               CounterpartyManifestCatalog.exportCounterpartiesCsv(CounterpartyManifestCatalog.sec13fCounterparties),
             )
           },
+        )
+
+        4 -> sec13fAndSeseTabContent(
+          sec13fSnapshot = sec13fSnapshot,
+          sec13fError = sec13fError,
+          isFetchingSec = isFetchingSec,
+          compiledSese = compiledSese,
+          seseError = seseError,
+          isBusy = isBusy,
+          onFetchSec13f = onFetchSec13f,
+          onSealSecDiff = onSealSecDiff,
+          onCompileSese = onCompileSese,
+          onSaveSeseEnvelope = onSaveSeseEnvelope,
+          onSealSeseBlock = onSealSeseBlock,
+          onCopyText = copyText,
+        )
+
+        else -> i2pPqcTransportTabContent(
+          policy = i2pPolicy,
+          probeStatus = i2pProbeStatus,
+          enclaveReport = enclaveReport,
+          pqcReport = pqcReport,
+          attestation = enclaveAttestation,
+          telemetryEvents = transportEvents,
+          isProbing = isProbingTransport,
+          onUpdatePolicy = onUpdateI2pPolicy,
+          onProbeI2p = onProbeI2p,
+          onRunEnclaveSelfTest = onRunEnclaveSelfTest,
         )
       }
 

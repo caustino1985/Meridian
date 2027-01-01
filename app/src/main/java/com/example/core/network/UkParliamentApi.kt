@@ -168,15 +168,15 @@ class UkParliamentClient(
       val moshi = Moshi.Builder()
         .addLast(KotlinJsonAdapterFactory())
         .build()
-      val client = OkHttpClient.Builder()
-        .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .addInterceptor(
+      val client = com.example.core.security.I2pTransportManager.buildGuardedOkHttpClient(
+        connectTimeoutSec = 12L,
+        readTimeoutSec = 15L,
+        extraInterceptors = listOf(
           HttpLoggingInterceptor().apply {
             level = HttpLoggingInterceptor.Level.BASIC
           }
-        )
-        .build()
+        ),
+      )
       return Retrofit.Builder()
         .baseUrl(BASE_URL)
         .client(client)

@@ -1,10 +1,25 @@
 package com.example
 
+import com.example.core.network.SecArchiveDirectory
+import com.example.core.network.SecArchiveIndexResponse
+import com.example.core.network.SecArchiveItem
+import com.example.core.network.SecArchivesApi
+import com.example.core.network.SecDataApi
+import com.example.core.network.SecEdgarClient
+import com.example.core.network.SecFilingsWrapper
+import com.example.core.network.SecRecentFilings
+import com.example.core.network.SecSubmissionsResponse
 import com.example.core.protocol.CusipAndQuantEngine
 import com.example.core.protocol.EnvelopeProtocol
+import com.example.core.protocol.Form13fAndSeseEngine
+import com.example.core.protocol.Iso20022SeseType
+import com.example.core.protocol.PositionDeltaType
 import com.example.core.protocol.ProtocolBlock
 import com.example.core.protocol.ProtocolBlockStandard
 import com.example.core.protocol.WireProtocolEngine
+import kotlinx.coroutines.runBlocking
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -162,5 +177,184 @@ class ProtocolEngineTest {
     )
     assertFalse(tamperedReport.chainIntact)
     assertEquals(2L, tamperedReport.brokenBlockIndex)
+  }
+
+  @Test
+  fun cusipToIsin_derivesCanonicalUsIsins_andRejectsInvalidCheckDigit() {
+    assertEquals("US0378331005", Form13fAndSeseEngine.cusipToIsin("037833100"))
+    assertEquals("US5949181045", Form13fAndSeseEngine.cusipToIsin("594918104"))
+    assertEquals("US4592001014", Form13fAndSeseEngine.cusipToIsin("459200101"))
+    val failed = runCatching { Form13fAndSeseEngine.cusipToIsin("917300AA1") }
+    assertTrue(failed.isFailure)
+  }
+
+  @Test
+  fun parse13fAndDiff_handlesNamespacedXmlAndComputesQuarterDeltas() {
+    val q1Xml = """
+      <?xml version="1.0" encoding="UTF-8"?>
+      <informationTable xmlns="http://www.sec.gov/edgar/document/thirteenf/informationtable">
+        <infoTable>
+          <nameOfIssuer>APPLE INC</nameOfIssuer>
+          <titleOfClass>COM</titleOfClass>
+          <cusip>037833100</cusip>
+          <value>100000</value>
+          <shrsOrPrnAmt><sshPrnamt>500000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt>
+          <investmentDiscretion>SOLE</investmentDiscretion>
+        </infoTable>
+        <infoTable>
+          <nameOfIssuer>MICROSOFT CORP</nameOfIssuer>
+          <titleOfClass>COM</titleOfClass>
+          <cusip>594918104</cusip>
+          <value>80000</value>
+          <shrsOrPrnAmt><sshPrnamt>200000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt>
+          <investmentDiscretion>SOLE</investmentDiscretion>
+        </infoTable>
+      </informationTable>
+    """.trimIndent()
+
+    val q2Xml = """
+      <?xml version="1.0" encoding="UTF-8"?>
+      <ns1:informationTable xmlns:ns1="http://www.sec.gov/edgar/document/thirteenf/informationtable">
+        <ns1:infoTable>
+          <ns1:nameOfIssuer>APPLE INC</ns1:nameOfIssuer>
+          <ns1:titleOfClass>COM</ns1:titleOfClass>
+          <ns1:cusip>037833100</ns1:cusip>
+          <ns1:value>75000</ns1:value>
+          <ns1:shrsOrPrnAmt><ns1:sshPrnamt>350000</ns1:sshPrnamt><ns1:sshPrnamtType>SH</ns1:sshPrnamtType></ns1:shrsOrPrnAmt>
+        </ns1:infoTable>
+        <ns1:infoTable>
+          <ns1:nameOfIssuer>INTL BUSINESS MACHS</ns1:nameOfIssuer>
+          <ns1:titleOfClass>COM</ns1:titleOfClass>
+          <ns1:cusip>459200101</ns1:cusip>
+          <ns1:value>50000</ns1:value>
+          <ns1:shrsOrPrnAmt><ns1:sshPrnamt>250000</ns1:sshPrnamt><ns1:sshPrnamtType>SH</ns1:sshPrnamtType></ns1:shrsOrPrnAmt>
+        </ns1:infoTable>
+      </ns1:informationTable>
+    """.trimIndent()
+
+    val prior = Form13fAndSeseEngine.parse13fInformationTable(q1Xml)
+    val current = Form13fAndSeseEngine.parse13fInformationTable(q2Xml)
+    assertEquals(2, prior.size)
+    assertEquals(2, current.size)
+    assertTrue(prior.all { it.cusipValid })
+    assertEquals("US0378331005", prior[0].derivedUsIsin)
+
+    val diff = Form13fAndSeseEngine.diff13fQuarters(prior, current, "2026-08-14", "2026-11-14")
+    assertEquals(1, diff.newPositions.size)
+    assertEquals("459200101", diff.newPositions.first().cusip9)
+    assertEquals(1, diff.exitedPositions.size)
+    assertEquals("594918104", diff.exitedPositions.first().cusip9)
+    assertEquals(1, diff.changedPositions.size)
+    assertEquals(PositionDeltaType.DECREASED, diff.changedPositions.first().deltaType)
+    assertEquals(-150_000L, diff.changedPositions.first().shareDelta)
+    assertEquals(64, diff.diffDigestSha256.length)
+  }
+
+  @Test
+  fun compileIso20022Sese023And025_emitsValidXmlAndRejectsBadCusip() {
+    val msg23 = Form13fAndSeseEngine.compileIso20022Sese023(
+      messageId = "TX-023",
+      cusip9 = "037833100",
+      quantity = 2500L,
+      deliveringBic = "BKTRUS33XXX",
+      receivingBic = "DTCYUS33XXX",
+      settlementDateIso = "2027-01-05",
+      movementType = Iso20022SeseType.SESE_023_DELI,
+    )
+    assertTrue(msg23.xmlPayload.contains("urn:iso:std:iso:20022:tech:xsd:sese.023.001.11"))
+    assertTrue(msg23.xmlPayload.contains("<ISIN>US0378331005</ISIN>"))
+    assertTrue(msg23.xmlPayload.contains("<SctiesMvmntTp>DELI</SctiesMvmntTp>"))
+
+    val msg25 = Form13fAndSeseEngine.compileIso20022Sese025(
+      messageId = "TX-025",
+      cusip9 = "594918104",
+      settledQuantity = 400L,
+      deliveringBic = "BKTRUS33XXX",
+      receivingBic = "DTCYUS33XXX",
+      effectiveDateIso = "2027-01-05",
+      statusCode = "SETT",
+    )
+    assertTrue(msg25.xmlPayload.contains("urn:iso:std:iso:20022:tech:xsd:sese.025.001.10"))
+    assertTrue(msg25.xmlPayload.contains("<ISIN>US5949181045</ISIN>"))
+    assertTrue(msg25.xmlPayload.contains("<Sts><Cd>SETT</Cd></Sts>"))
+
+    val invalidCusip = runCatching {
+      Form13fAndSeseEngine.compileIso20022Sese023(
+        messageId = "TX-BAD",
+        cusip9 = "917300AA1",
+        quantity = 100L,
+        deliveringBic = "BKTRUS33XXX",
+        receivingBic = "DTCYUS33XXX",
+        settlementDateIso = "2027-01-05",
+      )
+    }
+    assertTrue(invalidCusip.isFailure)
+  }
+
+  @Test
+  fun secEdgarClient_fetchesSubmissionsAndArchivesWithRateLimiting() = runBlocking {
+    val fakeDataApi = object : SecDataApi {
+      override suspend fun getSubmissions(cik10: String): SecSubmissionsResponse {
+        assertEquals("0001067983", cik10)
+        return SecSubmissionsResponse(
+          cik = cik10,
+          name = "BERKSHIRE HATHAWAY INC",
+          tickers = listOf("BRK-B"),
+          filings = SecFilingsWrapper(
+            recent = SecRecentFilings(
+              accessionNumber = listOf("0000950123-26-000200", "0000950123-26-000100"),
+              filingDate = listOf("2026-11-14", "2026-08-14"),
+              reportDate = listOf("2026-09-30", "2026-06-30"),
+              form = listOf("13F-HR", "13F-HR"),
+              primaryDocument = listOf("primary_doc.xml", "primary_doc.xml"),
+            )
+          ),
+        )
+      }
+    }
+    val fakeArchivesApi = object : SecArchivesApi {
+      override suspend fun getFilingIndex(cikInt: String, accNoDash: String): SecArchiveIndexResponse {
+        return SecArchiveIndexResponse(
+          directory = SecArchiveDirectory(
+            item = listOf(
+              SecArchiveItem(name = "primary_doc.xml"),
+              SecArchiveItem(name = "infotable.xml"),
+            )
+          )
+        )
+      }
+
+      override suspend fun downloadTextFile(cikInt: String, accNoDash: String, fileName: String) =
+        if (accNoDash.endsWith("200")) {
+          """
+          <informationTable xmlns="http://www.sec.gov/edgar/document/thirteenf/informationtable">
+            <infoTable><nameOfIssuer>APPLE INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>037833100</cusip><value>90000</value><shrsOrPrnAmt><sshPrnamt>400000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt></infoTable>
+          </informationTable>
+          """.trimIndent().toResponseBody("application/xml".toMediaType())
+        } else {
+          """
+          <informationTable xmlns="http://www.sec.gov/edgar/document/thirteenf/informationtable">
+            <infoTable><nameOfIssuer>APPLE INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>037833100</cusip><value>80000</value><shrsOrPrnAmt><sshPrnamt>300000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt></infoTable>
+          </informationTable>
+          """.trimIndent().toResponseBody("application/xml".toMediaType())
+        }
+    }
+
+    val client = SecEdgarClient(
+      minRequestIntervalMs = 20L,
+      dataApi = fakeDataApi,
+      archivesApi = fakeArchivesApi,
+    )
+    val result = client.fetch13fSnapshotAndDiff("1067983")
+    assertTrue(result.isSuccess)
+    val snap = result.getOrThrow()
+    assertEquals("BERKSHIRE HATHAWAY INC", snap.summary.entityName)
+    assertEquals(1, snap.currentHoldings.size)
+    assertEquals(100_000L, snap.diffResult?.changedPositions?.firstOrNull()?.shareDelta)
+
+    val boundaryText = Form13fAndSeseEngine.adapterReadinessMatrix
+      .joinToString(" ") { "${it.railName} ${it.complianceBoundary}" }.lowercase()
+    assertFalse(boundaryText.contains("solar"))
+    assertFalse(boundaryText.contains("qgr"))
   }
 }
