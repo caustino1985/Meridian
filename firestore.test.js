@@ -273,3 +273,213 @@ test("Audit logs are append-only and reject forged admin actions", async () => {
   await assertFails(bobDb.collection("auditLogs").doc("log_1").update({ summary: "Edited" }));
   await assertFails(bobDb.collection("auditLogs").doc("log_1").delete());
 });
+
+test("Financial instruments enforce RBAC lifecycle transitions and owner scoping", async () => {
+  const now = new Date(Date.now() - 1000);
+  const adminDb = testEnv
+    .authenticatedContext(ADMIN_UID, { email: ADMIN_EMAIL, email_verified: true })
+    .firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+
+  // Regular user cannot create directly as ACTIVE
+  await assertFails(
+    aliceDb.collection("instruments").doc("inst_bad").set({
+      ownerId: ALICE_UID,
+      allowedUids: [ALICE_UID],
+      symbol: "ADR",
+      name: "ADR Equity",
+      assetClass: "EQUITY",
+      identifier: "US0000000001",
+      venueCode: "XNAS",
+      currency: "USD",
+      settlementCycle: "T1",
+      custodianLabel: "Primary Custodian",
+      notionalLimit: 1000000,
+      lifecycleStatus: "ACTIVE",
+      minRole: "OPERATOR",
+      notes: "",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Regular user CAN create as DRAFT
+  await assertSucceeds(
+    aliceDb.collection("instruments").doc("inst_adr").set({
+      ownerId: ALICE_UID,
+      allowedUids: [ALICE_UID],
+      symbol: "ADR",
+      name: "ADR Equity",
+      assetClass: "EQUITY",
+      identifier: "US0000000001",
+      venueCode: "XNAS",
+      currency: "USD",
+      settlementCycle: "T1",
+      custodianLabel: "Primary Custodian",
+      notionalLimit: 1000000,
+      lifecycleStatus: "DRAFT",
+      minRole: "OPERATOR",
+      notes: "",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Filtered query allowed; unfiltered denied for non-admin
+  await assertSucceeds(aliceDb.collection("instruments").where("allowedUids", "array-contains", ALICE_UID).get());
+  await assertFails(aliceDb.collection("instruments").get());
+  await assertFails(bobDb.collection("instruments").doc("inst_adr").get());
+
+  // Admin activates instrument
+  await assertSucceeds(
+    adminDb.collection("instruments").doc("inst_adr").update({
+      lifecycleStatus: "ACTIVE",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+});
+
+test("Order tickets enforce maker-checker approvals and external ref locking", async () => {
+  const now = new Date(Date.now() - 1000);
+  const adminDb = testEnv
+    .authenticatedContext(ADMIN_UID, { email: ADMIN_EMAIL, email_verified: true })
+    .firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+
+  await assertSucceeds(
+    aliceDb.collection("orderTickets").doc("tkt_1").set({
+      ownerId: ALICE_UID,
+      ownerName: "Alice",
+      instrumentId: "inst_adr",
+      instrumentSymbol: "ADR",
+      side: "BUY",
+      orderType: "LIMIT",
+      quantity: 100,
+      referencePrice: 45.25,
+      notionalValue: 4525,
+      currency: "USD",
+      venueCode: "XNAS",
+      counterparty: "Prime Desk",
+      settlementDate: "2027-01-04",
+      status: "PENDING_APPROVAL",
+      rationale: "Treasury rebalance",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Maker cannot self-approve
+  await assertFails(
+    aliceDb.collection("orderTickets").doc("tkt_1").update({
+      status: "APPROVED",
+      reviewerUid: ALICE_UID,
+      reviewerName: "Alice",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Admin approves, then marks routed externally with reference ID
+  await assertSucceeds(
+    adminDb.collection("orderTickets").doc("tkt_1").update({
+      status: "APPROVED",
+      reviewerUid: ADMIN_UID,
+      reviewerName: "Austin Admin",
+      reviewNote: "Within notional limit",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+  await assertSucceeds(
+    adminDb.collection("orderTickets").doc("tkt_1").update({
+      status: "ROUTED_EXTERNALLY",
+      externalRefId: "FIX-992817",
+      reviewNote: "Dispatched via clearing gateway",
+      updatedAt: new Date(Date.now() - 200),
+    })
+  );
+
+  // Terminal routed ticket cannot be mutated
+  await assertFails(
+    adminDb.collection("orderTickets").doc("tkt_1").update({
+      status: "CANCELLED",
+      updatedAt: new Date(Date.now() - 100),
+    })
+  );
+});
+
+test("Venue connections reject insecure URLs and non-alias secret fields", async () => {
+  const now = new Date(Date.now() - 1000);
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+
+  // Reject http:// endpoint
+  await assertFails(
+    aliceDb.collection("venueConnections").doc("ven_http").set({
+      ownerId: ALICE_UID,
+      name: "Insecure Venue",
+      protocol: "REST",
+      environment: "UAT",
+      endpointUrl: "http://api.example.com/v1",
+      secretKeyAlias: "VENUE_API_KEY",
+      status: "AWAITING_SECRET",
+      notes: "",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Accept https:// with uppercase alias
+  await assertSucceeds(
+    aliceDb.collection("venueConnections").doc("ven_ok").set({
+      ownerId: ALICE_UID,
+      name: "Clearing Gateway UAT",
+      protocol: "FIX_5_0",
+      environment: "UAT",
+      endpointUrl: "https://gateway.example.com/fix",
+      secretKeyAlias: "CLEARING_FIX_SECRET",
+      status: "AWAITING_SECRET",
+      notes: "Secret stored server-side only",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+});
+
+test("Housing plans enforce private owner isolation and schema validation", async () => {
+  const now = new Date(Date.now() - 1000);
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+
+  await assertSucceeds(
+    aliceDb.collection("housingPlans").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      situationStatus: "AWAITING_DECISION",
+      monthlyMortgage: 1650,
+      monthlyIncome: 980,
+      daysUntilDue: 12,
+      servicerLabel: "Servicer Label",
+      nextActionNote: "Call HUD counselor",
+      completedDocs: ["mortgage_stmt"],
+      outreachNotes: ["Initial checklist started"],
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  await assertSucceeds(aliceDb.collection("housingPlans").doc(ALICE_UID).get());
+  await assertSucceeds(
+    aliceDb.collection("housingPlans").doc(ALICE_UID).update({
+      situationStatus: "APPROVED_HARDSHIP",
+      daysUntilDue: 8,
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+  await assertFails(aliceDb.collection("housingPlans").get());
+  await assertFails(bobDb.collection("housingPlans").doc(ALICE_UID).get());
+  await assertFails(
+    aliceDb.collection("housingPlans").doc(ALICE_UID).update({
+      daysUntilDue: 999,
+      updatedAt: new Date(Date.now() - 200),
+    })
+  );
+});
+

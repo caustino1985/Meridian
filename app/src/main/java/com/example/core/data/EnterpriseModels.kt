@@ -85,7 +85,15 @@ enum class AuditAction(val label: String) {
   WORKFLOW_CREATED("Workflow Created"),
   WORKFLOW_APPROVED("Workflow Approved"),
   WORKFLOW_REJECTED("Workflow Rejected"),
-  ACCESS_REQUESTED("Access Requested");
+  ACCESS_REQUESTED("Access Requested"),
+  INSTRUMENT_CREATED("Instrument Registered"),
+  INSTRUMENT_UPDATED("Instrument Updated"),
+  ORDER_TICKET_CREATED("Order Ticket Submitted"),
+  ORDER_TICKET_APPROVED("Order Ticket Approved"),
+  ORDER_TICKET_REJECTED("Order Ticket Rejected"),
+  ORDER_TICKET_ROUTED("Order Routed Externally"),
+  VENUE_CONFIGURED("Venue Gateway Updated"),
+  HOUSING_PLAN_UPDATED("Housing Plan Updated");
 
   companion object {
     fun fromWire(raw: String?): AuditAction =

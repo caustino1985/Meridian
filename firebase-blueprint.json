@@ -5,17 +5,17 @@
       "description": "Enterprise SSO user identity and role-based access control profile.",
       "type": "object",
       "properties": {
-        "userId": { "type": "string", "description": "Firebase Auth UID matching document path." },
-        "displayName": { "type": "string", "description": "Full display name from SSO provider." },
-        "email": { "type": "string", "description": "Verified corporate SSO email address." },
-        "role": { "type": "string", "enum": ["ADMIN", "MANAGER", "OPERATOR", "VIEWER"], "description": "Assigned RBAC role." },
-        "department": { "type": "string", "description": "Enterprise department or business unit." },
-        "ssoProvider": { "type": "string", "description": "Federated SSO provider identifier (e.g. google.com)." },
-        "photoUrl": { "type": "string", "description": "Optional profile avatar URL." },
-        "tokenFingerprint": { "type": "string", "description": "Masked SHA-256 fingerprint prefix of encrypted ID token." },
-        "lastSignInAt": { "type": "string", "format": "date-time", "description": "Server timestamp of latest SSO sign-in." },
-        "createdAt": { "type": "string", "format": "date-time", "description": "Immutable creation timestamp via FieldValue.serverTimestamp()." },
-        "updatedAt": { "type": "string", "format": "date-time", "description": "Last modification timestamp via FieldValue.serverTimestamp()." }
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["ADMIN", "MANAGER", "OPERATOR", "VIEWER"] },
+        "department": { "type": "string" },
+        "ssoProvider": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "tokenFingerprint": { "type": "string" },
+        "lastSignInAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "displayName", "email", "role", "department", "ssoProvider", "createdAt", "updatedAt"]
     },
@@ -24,9 +24,9 @@
       "description": "Trusted administrator grant registry.",
       "type": "object",
       "properties": {
-        "userId": { "type": "string", "description": "UID of the administrator." },
-        "grantedBy": { "type": "string", "description": "UID of the bootstrapped admin who granted access." },
-        "createdAt": { "type": "string", "format": "date-time", "description": "Grant timestamp via FieldValue.serverTimestamp()." }
+        "userId": { "type": "string" },
+        "grantedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "grantedBy", "createdAt"]
     },
@@ -35,18 +35,18 @@
       "description": "Registered application module merged into the unified Meridian enterprise suite.",
       "type": "object",
       "properties": {
-        "ownerId": { "type": "string", "description": "Creator UID." },
-        "allowedUids": { "type": "array", "description": "Bounded list of UIDs explicitly authorized to view this module." },
-        "name": { "type": "string", "description": "Display name of the merged app module." },
-        "code": { "type": "string", "description": "Short unique module code." },
+        "ownerId": { "type": "string" },
+        "allowedUids": { "type": "array" },
+        "name": { "type": "string" },
+        "code": { "type": "string" },
         "category": { "type": "string", "enum": ["OPERATIONS", "FINANCE", "ANALYTICS", "PEOPLE", "SECURITY", "CUSTOM"] },
-        "description": { "type": "string", "description": "Summary of capabilities merged from the legacy app." },
+        "description": { "type": "string" },
         "minRole": { "type": "string", "enum": ["ADMIN", "MANAGER", "OPERATOR", "VIEWER"] },
         "status": { "type": "string", "enum": ["ONLINE", "MAINTENANCE", "DRAFT"] },
-        "version": { "type": "string", "description": "Module semantic version string." },
-        "permissionScope": { "type": "string", "description": "Primary RBAC permission key governing access." },
-        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
-        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+        "version": { "type": "string" },
+        "permissionScope": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "allowedUids", "name", "code", "category", "description", "minRole", "status", "version", "permissionScope", "createdAt", "updatedAt"]
     },
@@ -55,61 +55,150 @@
       "description": "Cross-module workflow, deployment, incident, or RBAC role elevation request.",
       "type": "object",
       "properties": {
-        "ownerId": { "type": "string", "description": "Requester UID." },
-        "ownerName": { "type": "string", "description": "Requester display name." },
-        "moduleId": { "type": "string", "description": "Target module ID or empty for global RBAC requests." },
-        "moduleName": { "type": "string", "description": "Target module display label." },
-        "title": { "type": "string", "description": "Concise request title." },
-        "description": { "type": "string", "description": "Details and business justification." },
+        "ownerId": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "moduleId": { "type": "string" },
+        "moduleName": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
         "requestType": { "type": "string", "enum": ["ACCESS_REQUEST", "CHANGE_REQUEST", "INCIDENT", "DEPLOYMENT"] },
         "requestedRole": { "type": "string", "enum": ["ADMIN", "MANAGER", "OPERATOR", "VIEWER"] },
         "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"] },
         "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
-        "reviewerUid": { "type": "string", "description": "Admin UID who decided the request." },
-        "reviewerName": { "type": "string", "description": "Reviewer display name." },
-        "reviewNote": { "type": "string", "description": "Reviewer approval or rejection rationale." },
-        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
-        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+        "reviewerUid": { "type": "string" },
+        "reviewerName": { "type": "string" },
+        "reviewNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "ownerName", "moduleId", "moduleName", "title", "description", "requestType", "priority", "status", "createdAt", "updatedAt"]
     },
     "AuditLog": {
       "title": "AuditLog",
-      "description": "Immutable append-only authentication, RBAC, and enterprise activity audit event.",
+      "description": "Immutable append-only authentication, RBAC, and enterprise orchestration audit event.",
       "type": "object",
       "properties": {
-        "actorUid": { "type": "string", "description": "UID of the user who triggered the event." },
-        "actorName": { "type": "string", "description": "Display name of the actor." },
-        "action": { "type": "string", "enum": ["SSO_SIGN_IN", "SSO_SIGN_OUT", "TOKEN_REFRESH", "VAULT_VERIFIED", "ROLE_UPDATED", "MODULE_CREATED", "MODULE_UPDATED", "MODULE_DELETED", "WORKFLOW_CREATED", "WORKFLOW_APPROVED", "WORKFLOW_REJECTED", "ACCESS_REQUESTED"] },
-        "targetType": { "type": "string", "description": "Resource type impacted." },
-        "targetId": { "type": "string", "description": "Resource ID impacted." },
-        "summary": { "type": "string", "description": "Human-readable audit event summary." },
+        "actorUid": { "type": "string" },
+        "actorName": { "type": "string" },
+        "action": {
+          "type": "string",
+          "enum": [
+            "SSO_SIGN_IN", "SSO_SIGN_OUT", "TOKEN_REFRESH", "VAULT_VERIFIED",
+            "ROLE_UPDATED", "MODULE_CREATED", "MODULE_UPDATED", "MODULE_DELETED",
+            "WORKFLOW_CREATED", "WORKFLOW_APPROVED", "WORKFLOW_REJECTED", "ACCESS_REQUESTED",
+            "INSTRUMENT_CREATED", "INSTRUMENT_UPDATED", "ORDER_TICKET_CREATED",
+            "ORDER_TICKET_APPROVED", "ORDER_TICKET_REJECTED", "ORDER_TICKET_ROUTED",
+            "VENUE_CONFIGURED", "HOUSING_PLAN_UPDATED"
+          ]
+        },
+        "targetType": { "type": "string" },
+        "targetId": { "type": "string" },
+        "summary": { "type": "string" },
         "severity": { "type": "string", "enum": ["INFO", "WARNING", "SECURITY"] },
-        "createdAt": { "type": "string", "format": "date-time", "description": "Server event timestamp." }
+        "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["actorUid", "actorName", "action", "targetType", "targetId", "summary", "severity", "createdAt"]
+    },
+    "FinancialInstrument": {
+      "title": "FinancialInstrument",
+      "description": "Enterprise financial instrument master record and lifecycle governance definition.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "allowedUids": { "type": "array" },
+        "symbol": { "type": "string" },
+        "name": { "type": "string" },
+        "assetClass": { "type": "string", "enum": ["EQUITY", "FIXED_INCOME", "FX", "DERIVATIVE", "CREDIT_FACILITY", "CUSTOM"] },
+        "identifier": { "type": "string" },
+        "venueCode": { "type": "string" },
+        "currency": { "type": "string" },
+        "settlementCycle": { "type": "string", "enum": ["T0", "T1", "T2", "T3"] },
+        "custodianLabel": { "type": "string" },
+        "notionalLimit": { "type": "number" },
+        "lifecycleStatus": { "type": "string", "enum": ["DRAFT", "REVIEW", "ACTIVE", "SUSPENDED", "RETIRED"] },
+        "minRole": { "type": "string", "enum": ["ADMIN", "MANAGER", "OPERATOR", "VIEWER"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "allowedUids", "symbol", "name", "assetClass", "identifier", "venueCode", "currency", "settlementCycle", "custodianLabel", "notionalLimit", "lifecycleStatus", "minRole", "notes", "createdAt", "updatedAt"]
+    },
+    "OrderTicket": {
+      "title": "OrderTicket",
+      "description": "Maker-checker institutional order-intent ticket for governance and external venue routing.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "instrumentId": { "type": "string" },
+        "instrumentSymbol": { "type": "string" },
+        "side": { "type": "string", "enum": ["BUY", "SELL", "REBALANCE", "HEDGE", "SETTLE"] },
+        "orderType": { "type": "string", "enum": ["MARKET", "LIMIT", "STOP_LIMIT", "TWAP", "RFQ"] },
+        "quantity": { "type": "number" },
+        "referencePrice": { "type": "number" },
+        "notionalValue": { "type": "number" },
+        "currency": { "type": "string" },
+        "venueCode": { "type": "string" },
+        "counterparty": { "type": "string" },
+        "settlementDate": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING_APPROVAL", "APPROVED", "REJECTED", "CANCELLED", "ROUTED_EXTERNALLY"] },
+        "externalRefId": { "type": "string" },
+        "reviewerUid": { "type": "string" },
+        "reviewerName": { "type": "string" },
+        "reviewNote": { "type": "string" },
+        "rationale": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ownerName", "instrumentId", "instrumentSymbol", "side", "orderType", "quantity", "referencePrice", "notionalValue", "currency", "venueCode", "counterparty", "settlementDate", "status", "rationale", "createdAt", "updatedAt"]
+    },
+    "VenueConnection": {
+      "title": "VenueConnection",
+      "description": "Secret-free HTTPS gateway metadata referencing external clearing/execution venues.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "name": { "type": "string" },
+        "protocol": { "type": "string", "enum": ["REST", "FIX_4_4", "FIX_5_0", "ISO_20022", "GRPC", "WEBHOOK"] },
+        "environment": { "type": "string", "enum": ["STAGING", "UAT", "PRODUCTION"] },
+        "endpointUrl": { "type": "string" },
+        "secretKeyAlias": { "type": "string" },
+        "status": { "type": "string", "enum": ["CONFIGURED", "AWAITING_SECRET", "PAUSED"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "protocol", "environment", "endpointUrl", "secretKeyAlias", "status", "notes", "createdAt", "updatedAt"]
+    },
+    "HousingSupportPlan": {
+      "title": "HousingSupportPlan",
+      "description": "Private non-transactional emergency mortgage hardship and disability transition planning tracker.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "situationStatus": { "type": "string", "enum": ["AWAITING_DECISION", "APPROVED_HARDSHIP", "GRACE_PERIOD", "STABILIZED"] },
+        "monthlyMortgage": { "type": "number" },
+        "monthlyIncome": { "type": "number" },
+        "daysUntilDue": { "type": "integer" },
+        "servicerLabel": { "type": "string" },
+        "nextActionNote": { "type": "string" },
+        "completedDocs": { "type": "array" },
+        "outreachNotes": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "situationStatus", "monthlyMortgage", "monthlyIncome", "daysUntilDue", "servicerLabel", "nextActionNote", "completedDocs", "outreachNotes", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
-    "/users/{userId}": {
-      "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "User SSO identity and assigned RBAC role."
-    },
-    "/admins/{adminUid}": {
-      "schema": { "$ref": "#/entities/AdminRecord" },
-      "description": "Authoritative administrator registry."
-    },
-    "/modules/{moduleId}": {
-      "schema": { "$ref": "#/entities/EnterpriseModule" },
-      "description": "Registry of enterprise app modules merged into Meridian."
-    },
-    "/workflows/{workflowId}": {
-      "schema": { "$ref": "#/entities/WorkflowItem" },
-      "description": "Cross-module approval workflows and access requests."
-    },
-    "/auditLogs/{logId}": {
-      "schema": { "$ref": "#/entities/AuditLog" },
-      "description": "Immutable enterprise security and auth audit log."
-    }
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "User SSO identity and assigned RBAC role." },
+    "/admins/{adminUid}": { "schema": { "$ref": "#/entities/AdminRecord" }, "description": "Authoritative administrator registry." },
+    "/modules/{moduleId}": { "schema": { "$ref": "#/entities/EnterpriseModule" }, "description": "Registry of enterprise app modules merged into Meridian." },
+    "/workflows/{workflowId}": { "schema": { "$ref": "#/entities/WorkflowItem" }, "description": "Cross-module approval workflows and access requests." },
+    "/auditLogs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Immutable enterprise security and orchestration audit log." },
+    "/instruments/{instrumentId}": { "schema": { "$ref": "#/entities/FinancialInstrument" }, "description": "Master registry of financial instruments governed in Meridian." },
+    "/orderTickets/{ticketId}": { "schema": { "$ref": "#/entities/OrderTicket" }, "description": "Maker-checker institutional order-intent tickets." },
+    "/venueConnections/{connectionId}": { "schema": { "$ref": "#/entities/VenueConnection" }, "description": "Secret-free external venue gateway metadata." },
+    "/housingPlans/{userId}": { "schema": { "$ref": "#/entities/HousingSupportPlan" }, "description": "Private housing hardship planning state per user." }
   }
 }

@@ -14,15 +14,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AdminPanelSettings
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.AssignmentTurnedIn
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AdminPanelSettings
-import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.AssignmentTurnedIn
 import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +35,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -64,10 +63,14 @@ import com.example.core.auth.SecureTokenStore
 import com.example.core.auth.SsoAuthManager
 import com.example.core.auth.authStateFlow
 import com.example.core.data.EnterpriseRepository
+import com.example.core.data.ExtensionRepository
 import com.example.ui.EnterpriseViewModel
+import com.example.ui.ExtensionViewModel
 import com.example.ui.screens.AccessScreen
 import com.example.ui.screens.AuthScreen
+import com.example.ui.screens.HousingAidScreen
 import com.example.ui.screens.ModulesScreen
+import com.example.ui.screens.OrchestrationScreen
 import com.example.ui.screens.OverviewScreen
 import com.example.ui.screens.SecurityScreen
 import com.example.ui.screens.WorkflowsScreen
@@ -79,6 +82,8 @@ import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 
 const val ROUTE_OVERVIEW = "overview"
+const val ROUTE_ORCHESTRATION = "orchestration"
+const val ROUTE_HOUSING = "housing"
 const val ROUTE_MODULES = "modules"
 const val ROUTE_WORKFLOWS = "workflows"
 const val ROUTE_ACCESS = "access"
@@ -93,8 +98,8 @@ private data class MeridianDestination(
 
 private val meridianDestinations = listOf(
   MeridianDestination(ROUTE_OVERVIEW, R.string.nav_overview, Icons.Filled.Dashboard, Icons.Outlined.Dashboard),
-  MeridianDestination(ROUTE_MODULES, R.string.nav_modules, Icons.Filled.Apps, Icons.Outlined.Apps),
-  MeridianDestination(ROUTE_WORKFLOWS, R.string.nav_workflows, Icons.Filled.AssignmentTurnedIn, Icons.Outlined.AssignmentTurnedIn),
+  MeridianDestination(ROUTE_ORCHESTRATION, R.string.nav_orchestration, Icons.Filled.AccountBalance, Icons.Outlined.AccountBalance),
+  MeridianDestination(ROUTE_HOUSING, R.string.nav_housing, Icons.Filled.Home, Icons.Outlined.Home),
   MeridianDestination(ROUTE_ACCESS, R.string.nav_access, Icons.Filled.AdminPanelSettings, Icons.Outlined.AdminPanelSettings),
   MeridianDestination(ROUTE_SECURITY, R.string.nav_security, Icons.Filled.Security, Icons.Outlined.Security),
 )
@@ -173,6 +178,24 @@ private fun MeridianAuthenticatedShell(
     },
   )
 
+  val extensionViewModel: ExtensionViewModel = viewModel(
+    key = "ext_${user.uid}",
+    factory = viewModelFactory {
+      initializer {
+        val app = checkNotNull(this[APPLICATION_KEY]) {
+          "APPLICATION_KEY missing from CreationExtras"
+        }
+        val databaseId = app.getString(R.string.firestore_database_id)
+        val db = FirebaseFirestore.getInstance(databaseId)
+        ExtensionViewModel(
+          extensionRepository = ExtensionRepository(db),
+          auditRepository = EnterpriseRepository(db),
+          currentUserId = user.uid,
+        )
+      }
+    },
+  )
+
   val profileState by viewModel.profileState.collectAsStateWithLifecycle()
   val activeRole by viewModel.activeRole.collectAsStateWithLifecycle()
   val tokenSnapshot by viewModel.tokenSnapshot.collectAsStateWithLifecycle()
@@ -184,11 +207,24 @@ private fun MeridianAuthenticatedShell(
   val bannerMessage by viewModel.bannerMessage.collectAsStateWithLifecycle()
   val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
 
+  val instrumentsState by extensionViewModel.instrumentsState.collectAsStateWithLifecycle()
+  val orderTicketsState by extensionViewModel.orderTicketsState.collectAsStateWithLifecycle()
+  val venueConnectionsState by extensionViewModel.venueConnectionsState.collectAsStateWithLifecycle()
+  val housingPlanState by extensionViewModel.housingPlanState.collectAsStateWithLifecycle()
+  val extFeedback by extensionViewModel.feedbackMessage.collectAsStateWithLifecycle()
+  val extBusy by extensionViewModel.isBusy.collectAsStateWithLifecycle()
+
   val snackbarHostState = remember { SnackbarHostState() }
   LaunchedEffect(bannerMessage) {
     bannerMessage?.let { msg ->
       snackbarHostState.showSnackbar(msg.text)
       viewModel.dismissBanner()
+    }
+  }
+  LaunchedEffect(extFeedback) {
+    extFeedback?.let { msg ->
+      snackbarHostState.showSnackbar(msg)
+      extensionViewModel.clearFeedback()
     }
   }
 
@@ -280,11 +316,39 @@ private fun MeridianAuthenticatedShell(
                 modulesState = modulesState,
                 workflowsState = workflowsState,
                 auditLogsState = auditLogsState,
+                onNavigateOrchestration = { navigateTo(ROUTE_ORCHESTRATION) },
+                onNavigateHousing = { navigateTo(ROUTE_HOUSING) },
                 onNavigateModules = { navigateTo(ROUTE_MODULES) },
                 onNavigateWorkflows = { navigateTo(ROUTE_WORKFLOWS) },
                 onNavigateAccess = { navigateTo(ROUTE_ACCESS) },
                 onNavigateSecurity = { navigateTo(ROUTE_SECURITY) },
                 onRefreshToken = viewModel::refreshSsoToken,
+              )
+            }
+            composable(ROUTE_ORCHESTRATION) {
+              OrchestrationScreen(
+                currentUserId = user.uid,
+                activeRole = activeRole,
+                instrumentsState = instrumentsState,
+                orderTicketsState = orderTicketsState,
+                venueConnectionsState = venueConnectionsState,
+                isBusy = extBusy,
+                onRegisterInstrument = extensionViewModel::registerInstrument,
+                onTransitionInstrument = extensionViewModel::transitionInstrumentStatus,
+                onDeleteInstrument = extensionViewModel::deleteInstrument,
+                onSubmitTicket = extensionViewModel::submitOrderTicket,
+                onCancelTicket = extensionViewModel::cancelOrderTicket,
+                onDecideTicket = extensionViewModel::decideOrderTicket,
+                onMarkTicketRouted = extensionViewModel::markTicketRoutedExternally,
+                onRegisterVenue = extensionViewModel::registerVenueConnection,
+                onDeleteVenue = extensionViewModel::deleteVenueConnection,
+              )
+            }
+            composable(ROUTE_HOUSING) {
+              HousingAidScreen(
+                housingPlanState = housingPlanState,
+                isBusy = extBusy,
+                onSavePlan = extensionViewModel::saveHousingPlan,
               )
             }
             composable(ROUTE_MODULES) {

@@ -19,10 +19,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.AssignmentTurnedIn
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Security
@@ -87,6 +89,8 @@ fun OverviewScreen(
   modulesState: UiState<List<EnterpriseModule>>,
   workflowsState: UiState<List<WorkflowItem>>,
   auditLogsState: UiState<List<AuditLog>>,
+  onNavigateOrchestration: () -> Unit,
+  onNavigateHousing: () -> Unit,
   onNavigateModules: () -> Unit,
   onNavigateWorkflows: () -> Unit,
   onNavigateAccess: () -> Unit,
@@ -268,6 +272,34 @@ fun OverviewScreen(
 
       // Quick Actions
       item {
+        SectionHeader(title = "Featured Workspaces")
+      }
+      item {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          QuickActionTile(
+            icon = Icons.Outlined.AccountBalance,
+            label = "Instruments",
+            subtitle = "Order orchestration",
+            onClick = onNavigateOrchestration,
+            modifier = Modifier
+              .weight(1f)
+              .testTag("quick_action_orchestration"),
+          )
+          QuickActionTile(
+            icon = Icons.Outlined.Home,
+            label = "Housing Relief",
+            subtitle = "Hardship planner",
+            onClick = onNavigateHousing,
+            modifier = Modifier
+              .weight(1f)
+              .testTag("quick_action_housing"),
+          )
+        }
+      }
+      item {
         SectionHeader(title = "Enterprise Controls")
       }
       item {
@@ -276,24 +308,6 @@ fun OverviewScreen(
           horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
           QuickActionTile(
-            icon = Icons.Outlined.AccountTree,
-            label = "Architecture",
-            subtitle = "Module map",
-            onClick = { showArchitectureSheet = true },
-            modifier = Modifier
-              .weight(1f)
-              .testTag("quick_action_architecture"),
-          )
-          QuickActionTile(
-            icon = Icons.Outlined.Key,
-            label = "Rotate Token",
-            subtitle = "Force refresh",
-            onClick = onRefreshToken,
-            modifier = Modifier
-              .weight(1f)
-              .testTag("quick_action_rotate_token"),
-          )
-          QuickActionTile(
             icon = Icons.Outlined.Apps,
             label = "Modules",
             subtitle = "Open registry",
@@ -301,6 +315,24 @@ fun OverviewScreen(
             modifier = Modifier
               .weight(1f)
               .testTag("quick_action_modules"),
+          )
+          QuickActionTile(
+            icon = Icons.Outlined.AssignmentTurnedIn,
+            label = "Workflows",
+            subtitle = "Approvals",
+            onClick = onNavigateWorkflows,
+            modifier = Modifier
+              .weight(1f)
+              .testTag("quick_action_workflows"),
+          )
+          QuickActionTile(
+            icon = Icons.Outlined.AccountTree,
+            label = "Blueprint",
+            subtitle = "Module map",
+            onClick = { showArchitectureSheet = true },
+            modifier = Modifier
+              .weight(1f)
+              .testTag("quick_action_architecture"),
           )
         }
       }

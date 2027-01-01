@@ -3,6 +3,8 @@
 
     <!-- Navigation -->
     <string name="nav_overview">Overview</string>
+    <string name="nav_orchestration">Instruments</string>
+    <string name="nav_housing">Housing</string>
     <string name="nav_modules">Modules</string>
     <string name="nav_workflows">Workflows</string>
     <string name="nav_access">Access</string>
