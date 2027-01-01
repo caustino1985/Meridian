@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.GppGood
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -107,6 +108,7 @@ fun OrchestrationScreen(
   ) -> Unit,
   onDeleteVenue: (VenueConnection) -> Unit,
   onNavigateProtocol: () -> Unit,
+  onNavigateAiVault: () -> Unit,
 ) {
   val isAdmin = activeRole == EnterpriseRole.ADMIN
   var selectedTab by remember { mutableIntStateOf(0) }
@@ -157,13 +159,26 @@ fun OrchestrationScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
               )
-              OutlinedButton(
-                onClick = onNavigateProtocol,
-                modifier = Modifier.padding(top = 6.dp).testTag("orch_open_protocol_hub_button"),
+              Row(
+                modifier = Modifier.padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
               ) {
-                Icon(Icons.Outlined.Hub, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.size(4.dp))
-                Text("Open Protocol Interoperability Hub")
+                OutlinedButton(
+                  onClick = onNavigateProtocol,
+                  modifier = Modifier.testTag("orch_open_protocol_hub_button"),
+                ) {
+                  Icon(Icons.Outlined.Hub, contentDescription = null, modifier = Modifier.size(16.dp))
+                  Spacer(Modifier.size(4.dp))
+                  Text("Protocol Hub", maxLines = 1)
+                }
+                Button(
+                  onClick = onNavigateAiVault,
+                  modifier = Modifier.testTag("orch_open_ai_vault_button"),
+                ) {
+                  Icon(Icons.Outlined.Science, contentDescription = null, modifier = Modifier.size(16.dp))
+                  Spacer(Modifier.size(4.dp))
+                  Text("AI .acct Engine", maxLines = 1)
+                }
               }
             }
           }

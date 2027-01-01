@@ -12,7 +12,7 @@ import kotlin.math.sqrt
 /**
  * Deterministic CUSIP Mod-10 check-digit engine (Algorithm P-1),
  * 1999 USEC Prospectus crosswalk (917300AA1 / 917300AB9 -> LEU Ch.11 14-10492),
- * full 31-Algorithm Suite (Modules I-X), DYREO 4-tranche non-solar allocation,
+ * full 31-Algorithm Suite (Modules I-X), DYREO 4-tranche clean-baseload allocation,
  * and MORTAR O(n log m) claimant triage evaluator.
  */
 object CusipAndQuantEngine {

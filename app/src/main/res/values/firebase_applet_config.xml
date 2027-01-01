@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <resources>
     <string name="firestore_database_id" translatable="false">ai-studio-android-meridian-94bf9223-b87f-4515-a010-640ee9085f31</string>
+    <string name="recaptcha_site_key" translatable="false">6Ld_I1YuAAAAAMvP9WIom3Wy_yaqUthAGEdb58Jw</string>
 </resources>

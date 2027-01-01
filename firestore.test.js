@@ -558,4 +558,124 @@ test("Protocol envelopes enforce enum standards, CID digest format, and disallow
   await assertSucceeds(aliceDb.collection("protocolEnvelopes").doc("env_1").delete());
 });
 
+test("Science assimilations enforce owner scoping, schema bounds, and immutability", async () => {
+  const now = new Date(Date.now() - 1000);
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+
+  await assertSucceeds(
+    aliceDb.collection("scienceAssimilations").doc("sci_1").set({
+      ownerId: ALICE_UID,
+      ownerName: "Alice",
+      title: "HALEU Enrichment Cascade Yield Study",
+      domainCategory: "NUCLEAR_ENERGY",
+      sourceExcerpt: "Separative work unit yield improves 14.2% under closed-loop thermal staging.",
+      assimilatedSummary: "High-assay low-enriched uranium staging gains structural cost advantage.",
+      keyFindings: ["+14.2% SWU throughput", "Lower thermal variance"],
+      mappedSymbols: ["LEU", "ADR"],
+      signalBias: "BULLISH",
+      confidenceScore: 84,
+      recommendedVaultAcct: "vault-c-baseload.acct",
+      modelUsed: "gemini-4-hydrogen",
+      createdAt: now,
+    })
+  );
+
+  // Filtered query passes; unfiltered fails; cross-user get fails
+  await assertSucceeds(aliceDb.collection("scienceAssimilations").where("ownerId", "==", ALICE_UID).get());
+  await assertFails(aliceDb.collection("scienceAssimilations").get());
+  await assertFails(bobDb.collection("scienceAssimilations").doc("sci_1").get());
+
+  // Immutable: update rejected
+  await assertFails(
+    aliceDb.collection("scienceAssimilations").doc("sci_1").update({ confidenceScore: 99 })
+  );
+
+  // Owner can delete
+  await assertSucceeds(aliceDb.collection("scienceAssimilations").doc("sci_1").delete());
+});
+
+test("Vault .acct auto-trading policies enforce .acct suffix, immutable code, and owner scoping", async () => {
+  const now = new Date(Date.now() - 1000);
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+
+  // Reject invalid accountCode missing .acct suffix
+  await assertFails(
+    aliceDb.collection("vaultAutoAccounts").doc("acct_bad").set({
+      ownerId: ALICE_UID,
+      accountCode: "vault-a-tips",
+      vaultLabel: "TIPS Anchor",
+      trancheCode: "SUB_ACCT_A",
+      baseCapitalUsd: 250000,
+      riskTier: "CONSERVATIVE",
+      maxOrderNotionalUsd: 25000,
+      stopDrawdownPct: 4.5,
+      autoTradeEnabled: true,
+      scienceFocus: "Sovereign duration & baseload yield",
+      lastProposalAction: "NONE",
+      lastProposalSymbol: "",
+      lastProposalQty: 0,
+      lastProposalPrice: 0,
+      lastProposalRationale: "",
+      lastScienceCitation: "",
+      lastModelUsed: "",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Accept valid .acct record
+  await assertSucceeds(
+    aliceDb.collection("vaultAutoAccounts").doc("acct_a").set({
+      ownerId: ALICE_UID,
+      accountCode: "vault-a-tips.acct",
+      vaultLabel: "TIPS Inflation Anchor",
+      trancheCode: "SUB_ACCT_A",
+      baseCapitalUsd: 250000,
+      riskTier: "CONSERVATIVE",
+      maxOrderNotionalUsd: 25000,
+      stopDrawdownPct: 4.5,
+      autoTradeEnabled: true,
+      scienceFocus: "Sovereign duration & baseload yield",
+      lastProposalAction: "NONE",
+      lastProposalSymbol: "",
+      lastProposalQty: 0,
+      lastProposalPrice: 0,
+      lastProposalRationale: "",
+      lastScienceCitation: "",
+      lastModelUsed: "",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Valid update of proposal and toggle succeeds
+  await assertSucceeds(
+    aliceDb.collection("vaultAutoAccounts").doc("acct_a").update({
+      lastProposalAction: "BUY",
+      lastProposalSymbol: "ADR",
+      lastProposalQty: 120,
+      lastProposalPrice: 48.5,
+      lastProposalRationale: "Matched energy science thesis within cap",
+      lastScienceCitation: "HALEU Enrichment Cascade Yield Study",
+      lastModelUsed: "gemini-4-hydrogen",
+      updatedAt: new Date(Date.now() - 200),
+    })
+  );
+
+  // Immutable accountCode change fails
+  await assertFails(
+    aliceDb.collection("vaultAutoAccounts").doc("acct_a").update({
+      accountCode: "hijacked.acct",
+      updatedAt: new Date(Date.now() - 100),
+    })
+  );
+
+  // Cross-user read fails
+  await assertFails(bobDb.collection("vaultAutoAccounts").doc("acct_a").get());
+  await assertSucceeds(aliceDb.collection("vaultAutoAccounts").where("ownerId", "==", ALICE_UID).get());
+});
+
+
 

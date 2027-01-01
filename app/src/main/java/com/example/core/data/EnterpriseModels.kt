@@ -96,7 +96,9 @@ enum class AuditAction(val label: String) {
   HOUSING_PLAN_UPDATED("Housing Plan Updated"),
   PROTOCOL_BLOCK_SEALED("Protocol Vault Block Sealed"),
   PROTOCOL_ENVELOPE_TRANSLATED("Protocol Envelope Translated"),
-  CUSIP_VERIFIED("CUSIP Mod-10 Verified");
+  CUSIP_VERIFIED("CUSIP Mod-10 Verified"),
+  SCIENCE_ASSIMILATED("Science Knowledge Assimilated"),
+  AUTO_TRADE_EVALUATED("Vault Auto-Trade Evaluated");
 
   companion object {
     fun fromWire(raw: String?): AuditAction =

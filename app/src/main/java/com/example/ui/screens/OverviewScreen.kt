@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.Card
@@ -91,6 +92,7 @@ fun OverviewScreen(
   auditLogsState: UiState<List<AuditLog>>,
   onNavigateOrchestration: () -> Unit,
   onNavigateProtocol: () -> Unit,
+  onNavigateAiVault: () -> Unit,
   onNavigateHousing: () -> Unit,
   onNavigateModules: () -> Unit,
   onNavigateWorkflows: () -> Unit,
@@ -306,6 +308,22 @@ fun OverviewScreen(
             modifier = Modifier
               .weight(1f)
               .testTag("quick_action_housing"),
+          )
+        }
+      }
+      item {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          QuickActionTile(
+            icon = Icons.Outlined.Science,
+            label = "Science & AI Engine",
+            subtitle = "NIH PubMed / arXiv · .acct Auto-Trade",
+            onClick = onNavigateAiVault,
+            modifier = Modifier
+              .fillMaxWidth()
+              .testTag("quick_action_ai_vault"),
           )
         }
       }

@@ -64,13 +64,18 @@ import com.example.core.auth.SsoAuthManager
 import com.example.core.auth.authStateFlow
 import com.example.core.data.EnterpriseRepository
 import com.example.core.data.ExtensionRepository
+import com.example.core.data.GeminiVaultRepository
 import com.example.core.data.ProtocolRepository
+import com.example.core.data.UiState
+import com.example.core.security.configureAppCheck
 import com.example.ui.EnterpriseViewModel
 import com.example.ui.ExtensionViewModel
+import com.example.ui.GeminiVaultViewModel
 import com.example.ui.ProtocolViewModel
 import com.example.ui.TransportSecurityViewModel
 import com.example.ui.screens.AccessScreen
 import com.example.ui.screens.AuthScreen
+import com.example.ui.screens.GeminiVaultScreen
 import com.example.ui.screens.HousingAidScreen
 import com.example.ui.screens.ModulesScreen
 import com.example.ui.screens.OrchestrationScreen
@@ -88,6 +93,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 const val ROUTE_OVERVIEW = "overview"
 const val ROUTE_ORCHESTRATION = "orchestration"
 const val ROUTE_PROTOCOL = "protocol"
+const val ROUTE_AI_VAULT = "ai_vault"
 const val ROUTE_HOUSING = "housing"
 const val ROUTE_MODULES = "modules"
 const val ROUTE_WORKFLOWS = "workflows"
@@ -112,6 +118,7 @@ private val meridianDestinations = listOf(
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    configureAppCheck(this, intent)
     enableEdgeToEdge()
     setContent {
       MeridianTheme {
@@ -236,6 +243,26 @@ private fun MeridianAuthenticatedShell(
     },
   )
 
+  val geminiVaultViewModel: GeminiVaultViewModel = viewModel(
+    key = "gemini_vault_${user.uid}",
+    factory = viewModelFactory {
+      initializer {
+        val app = checkNotNull(this[APPLICATION_KEY]) {
+          "APPLICATION_KEY missing from CreationExtras"
+        }
+        val databaseId = app.getString(R.string.firestore_database_id)
+        val db = FirebaseFirestore.getInstance(databaseId)
+        GeminiVaultViewModel(
+          repository = GeminiVaultRepository(db),
+          auditRepository = EnterpriseRepository(db),
+          extensionRepository = ExtensionRepository(db),
+          protocolRepository = ProtocolRepository(db),
+          currentUserId = user.uid,
+        )
+      }
+    },
+  )
+
   val profileState by viewModel.profileState.collectAsStateWithLifecycle()
   val activeRole by viewModel.activeRole.collectAsStateWithLifecycle()
   val tokenSnapshot by viewModel.tokenSnapshot.collectAsStateWithLifecycle()
@@ -283,6 +310,18 @@ private fun MeridianAuthenticatedShell(
   val isProbingTransport by transportViewModel.isProbing.collectAsStateWithLifecycle()
   val transportFeedback by transportViewModel.transportFeedback.collectAsStateWithLifecycle()
 
+  val scienceAssimilationsState by geminiVaultViewModel.scienceAssimilationsState.collectAsStateWithLifecycle()
+  val vaultAccountsState by geminiVaultViewModel.vaultAccountsState.collectAsStateWithLifecycle()
+  val literatureResults by geminiVaultViewModel.literatureResults.collectAsStateWithLifecycle()
+  val isSearchingLiterature by geminiVaultViewModel.isSearchingLiterature.collectAsStateWithLifecycle()
+  val scienceAiState by geminiVaultViewModel.scienceAiState.collectAsStateWithLifecycle()
+  val autoTradeAiState by geminiVaultViewModel.autoTradeAiState.collectAsStateWithLifecycle()
+  val copilotHistory by geminiVaultViewModel.copilotHistory.collectAsStateWithLifecycle()
+  val copilotAiState by geminiVaultViewModel.copilotAiState.collectAsStateWithLifecycle()
+  val autonomousStatus by geminiVaultViewModel.autonomousStatus.collectAsStateWithLifecycle()
+  val geminiFeedback by geminiVaultViewModel.feedback.collectAsStateWithLifecycle()
+  val geminiBusy by geminiVaultViewModel.isBusy.collectAsStateWithLifecycle()
+
   val snackbarHostState = remember { SnackbarHostState() }
   LaunchedEffect(bannerMessage) {
     bannerMessage?.let { msg ->
@@ -307,6 +346,18 @@ private fun MeridianAuthenticatedShell(
       snackbarHostState.showSnackbar(msg)
       transportViewModel.clearFeedback()
     }
+  }
+  LaunchedEffect(geminiFeedback) {
+    geminiFeedback?.let { msg ->
+      snackbarHostState.showSnackbar(msg)
+      geminiVaultViewModel.clearFeedback()
+    }
+  }
+  LaunchedEffect(user.uid) {
+    geminiVaultViewModel.startAutonomousLoopIfEnabled(
+      instrumentsProvider = { (instrumentsState as? UiState.Success)?.data.orEmpty() },
+      blocksProvider = { (protocolBlocksState as? UiState.Success)?.data.orEmpty() },
+    )
   }
 
   val navController = rememberNavController()
@@ -399,6 +450,7 @@ private fun MeridianAuthenticatedShell(
                 auditLogsState = auditLogsState,
                 onNavigateOrchestration = { navigateTo(ROUTE_ORCHESTRATION) },
                 onNavigateProtocol = { navigateTo(ROUTE_PROTOCOL) },
+                onNavigateAiVault = { navigateTo(ROUTE_AI_VAULT) },
                 onNavigateHousing = { navigateTo(ROUTE_HOUSING) },
                 onNavigateModules = { navigateTo(ROUTE_MODULES) },
                 onNavigateWorkflows = { navigateTo(ROUTE_WORKFLOWS) },
@@ -425,6 +477,80 @@ private fun MeridianAuthenticatedShell(
                 onRegisterVenue = extensionViewModel::registerVenueConnection,
                 onDeleteVenue = extensionViewModel::deleteVenueConnection,
                 onNavigateProtocol = { navigateTo(ROUTE_PROTOCOL) },
+                onNavigateAiVault = { navigateTo(ROUTE_AI_VAULT) },
+              )
+            }
+            composable(ROUTE_AI_VAULT) {
+              val instList = (instrumentsState as? UiState.Success)?.data.orEmpty()
+              val acctList = (vaultAccountsState as? UiState.Success)?.data.orEmpty()
+              val briefList = (scienceAssimilationsState as? UiState.Success)?.data.orEmpty()
+              val blockList = (protocolBlocksState as? UiState.Success)?.data.orEmpty()
+              GeminiVaultScreen(
+                scienceAssimilationsState = scienceAssimilationsState,
+                vaultAccountsState = vaultAccountsState,
+                instrumentsState = instrumentsState,
+                protocolBlocksState = protocolBlocksState,
+                literatureResultsState = literatureResults,
+                isSearchingLiterature = isSearchingLiterature,
+                scienceAiState = scienceAiState,
+                autoTradeAiState = autoTradeAiState,
+                copilotHistory = copilotHistory,
+                copilotAiState = copilotAiState,
+                autonomousStatus = autonomousStatus,
+                isBusy = geminiBusy,
+                onNavigateBack = {
+                  if (!navController.popBackStack()) {
+                    navigateTo(ROUTE_OVERVIEW)
+                  }
+                },
+                onEnsureDefaultAccounts = geminiVaultViewModel::ensureDefaultAccountsInitialized,
+                onToggleContinuousAuto = { enabled ->
+                  geminiVaultViewModel.setContinuousAutonomousMode(
+                    enabled = enabled,
+                    instrumentsProvider = { (instrumentsState as? UiState.Success)?.data.orEmpty() },
+                    blocksProvider = { (protocolBlocksState as? UiState.Success)?.data.orEmpty() },
+                  )
+                },
+                onRunAutonomousCycle = {
+                  geminiVaultViewModel.runAutonomousEndToEndCycle(
+                    instruments = instList,
+                    existingBlocks = blockList,
+                  )
+                },
+                onSearchLiterature = geminiVaultViewModel::searchAuthorizedLiterature,
+                onAssimilateArticle = { article, domain ->
+                  geminiVaultViewModel.assimilateArticleWithGemini(
+                    article = article,
+                    domainHint = domain,
+                    availableInstruments = instList,
+                    availableAccounts = acctList,
+                  )
+                },
+                onDeleteAssimilation = geminiVaultViewModel::deleteAssimilation,
+                onCreateVaultAccount = geminiVaultViewModel::createVaultAccount,
+                onToggleAutoTrade = geminiVaultViewModel::toggleAutoTrade,
+                onEvaluateAccount = { acct ->
+                  geminiVaultViewModel.evaluateVaultAutoTradeWithGemini(
+                    account = acct,
+                    briefs = briefList,
+                    instruments = instList,
+                  )
+                },
+                onStageTicket = { acct ->
+                  geminiVaultViewModel.stageProposalAsOrderTicket(
+                    account = acct,
+                    instruments = instList,
+                    existingBlocks = blockList,
+                  )
+                },
+                onDeleteVaultAccount = geminiVaultViewModel::deleteVaultAccount,
+                onAskCopilot = { question ->
+                  geminiVaultViewModel.askCopilot(
+                    question = question,
+                    accounts = acctList,
+                    briefs = briefList,
+                  )
+                },
               )
             }
             composable(ROUTE_PROTOCOL) {

@@ -89,7 +89,8 @@
             "INSTRUMENT_CREATED", "INSTRUMENT_UPDATED", "ORDER_TICKET_CREATED",
             "ORDER_TICKET_APPROVED", "ORDER_TICKET_REJECTED", "ORDER_TICKET_ROUTED",
             "VENUE_CONFIGURED", "HOUSING_PLAN_UPDATED",
-            "PROTOCOL_BLOCK_SEALED", "PROTOCOL_ENVELOPE_TRANSLATED", "CUSIP_VERIFIED"
+            "PROTOCOL_BLOCK_SEALED", "PROTOCOL_ENVELOPE_TRANSLATED", "CUSIP_VERIFIED",
+            "SCIENCE_ASSIMILATED", "AUTO_TRADE_EVALUATED"
           ]
         },
         "targetType": { "type": "string" },
@@ -224,6 +225,54 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "instrumentSymbol", "sourceProtocol", "targetProtocol", "wirePayload", "checksumStatus", "cidDigest", "createdAt"]
+    },
+    "ScienceAssimilation": {
+      "title": "ScienceAssimilation",
+      "description": "Gemini AI assimilated scientific knowledge synthesis mapped to enterprise instruments and .acct vaults.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "title": { "type": "string" },
+        "domainCategory": { "type": "string", "enum": ["NUCLEAR_ENERGY", "PHARMACOLOGY", "STRUCTURAL_ENG", "CLINICAL_TRIAGE", "QUANT_SYSTEMS", "GENERAL_SCIENCE"] },
+        "sourceExcerpt": { "type": "string" },
+        "assimilatedSummary": { "type": "string" },
+        "keyFindings": { "type": "array" },
+        "mappedSymbols": { "type": "array" },
+        "signalBias": { "type": "string", "enum": ["BULLISH", "NEUTRAL", "HEDGED", "DEFENSIVE"] },
+        "confidenceScore": { "type": "integer" },
+        "recommendedVaultAcct": { "type": "string" },
+        "modelUsed": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ownerName", "title", "domainCategory", "sourceExcerpt", "assimilatedSummary", "keyFindings", "mappedSymbols", "signalBias", "confidenceScore", "recommendedVaultAcct", "modelUsed", "createdAt"]
+    },
+    "VaultAutoAccount": {
+      "title": "VaultAutoAccount",
+      "description": "Per-vault .acct autonomous risk policy and Gemini-evaluated rebalance/order proposal record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "accountCode": { "type": "string" },
+        "vaultLabel": { "type": "string" },
+        "trancheCode": { "type": "string", "enum": ["SUB_ACCT_A", "SUB_ACCT_B", "SUB_ACCT_C", "SUB_ACCT_D", "CUSTOM"] },
+        "baseCapitalUsd": { "type": "number" },
+        "riskTier": { "type": "string", "enum": ["CONSERVATIVE", "BALANCED", "TACTICAL"] },
+        "maxOrderNotionalUsd": { "type": "number" },
+        "stopDrawdownPct": { "type": "number" },
+        "autoTradeEnabled": { "type": "boolean" },
+        "scienceFocus": { "type": "string" },
+        "lastProposalAction": { "type": "string", "enum": ["NONE", "BUY", "SELL", "REBALANCE", "HEDGE", "HOLD"] },
+        "lastProposalSymbol": { "type": "string" },
+        "lastProposalQty": { "type": "number" },
+        "lastProposalPrice": { "type": "number" },
+        "lastProposalRationale": { "type": "string" },
+        "lastScienceCitation": { "type": "string" },
+        "lastModelUsed": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "accountCode", "vaultLabel", "trancheCode", "baseCapitalUsd", "riskTier", "maxOrderNotionalUsd", "stopDrawdownPct", "autoTradeEnabled", "scienceFocus", "lastProposalAction", "lastProposalSymbol", "lastProposalQty", "lastProposalPrice", "lastProposalRationale", "lastScienceCitation", "lastModelUsed", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -237,6 +286,8 @@
     "/venueConnections/{connectionId}": { "schema": { "$ref": "#/entities/VenueConnection" }, "description": "Secret-free external venue gateway metadata." },
     "/housingPlans/{userId}": { "schema": { "$ref": "#/entities/HousingSupportPlan" }, "description": "Private housing hardship planning state per user." },
     "/protocolBlocks/{blockId}": { "schema": { "$ref": "#/entities/ProtocolBlock" }, "description": "Immutable SHA-256 hash-chained protocol ledger blocks." },
-    "/protocolEnvelopes/{envelopeId}": { "schema": { "$ref": "#/entities/ProtocolEnvelope" }, "description": "Cross-protocol translated wire envelopes." }
+    "/protocolEnvelopes/{envelopeId}": { "schema": { "$ref": "#/entities/ProtocolEnvelope" }, "description": "Cross-protocol translated wire envelopes." },
+    "/scienceAssimilations/{docId}": { "schema": { "$ref": "#/entities/ScienceAssimilation" }, "description": "Gemini AI assimilated scientific synthesis briefs." },
+    "/vaultAutoAccounts/{accountId}": { "schema": { "$ref": "#/entities/VaultAutoAccount" }, "description": "Individual per-vault .acct autonomous trading policy mandates and proposals." }
   }
 }

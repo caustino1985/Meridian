@@ -118,7 +118,8 @@ service cloud.firestore {
           'INSTRUMENT_CREATED', 'INSTRUMENT_UPDATED', 'ORDER_TICKET_CREATED',
           'ORDER_TICKET_APPROVED', 'ORDER_TICKET_REJECTED', 'ORDER_TICKET_ROUTED',
           'VENUE_CONFIGURED', 'HOUSING_PLAN_UPDATED',
-          'PROTOCOL_BLOCK_SEALED', 'PROTOCOL_ENVELOPE_TRANSLATED', 'CUSIP_VERIFIED'
+          'PROTOCOL_BLOCK_SEALED', 'PROTOCOL_ENVELOPE_TRANSLATED', 'CUSIP_VERIFIED',
+          'SCIENCE_ASSIMILATED', 'AUTO_TRADE_EVALUATED'
         ]
         && data.targetType is string && data.targetType.size() >= 1 && data.targetType.size() <= 40
         && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128
@@ -222,6 +223,47 @@ service cloud.firestore {
         && (data.completedDocs.size() == 0 || data.completedDocs[0] is string)
         && data.outreachNotes is list && data.outreachNotes.size() <= 20
         && (data.outreachNotes.size() == 0 || data.outreachNotes[0] is string)
+        && isRecentTimestamp(data.createdAt)
+        && isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidScienceAssimilation(data) {
+      return data.ownerId is string && data.ownerId == request.auth.uid
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+        && data.domainCategory in ['NUCLEAR_ENERGY', 'PHARMACOLOGY', 'STRUCTURAL_ENG', 'CLINICAL_TRIAGE', 'QUANT_SYSTEMS', 'GENERAL_SCIENCE']
+        && data.sourceExcerpt is string && data.sourceExcerpt.size() >= 2 && data.sourceExcerpt.size() <= 2000
+        && data.assimilatedSummary is string && data.assimilatedSummary.size() >= 2 && data.assimilatedSummary.size() <= 1600
+        && data.keyFindings is list && data.keyFindings.size() <= 8
+        && (data.keyFindings.size() == 0 || data.keyFindings[0] is string)
+        && data.mappedSymbols is list && data.mappedSymbols.size() <= 8
+        && (data.mappedSymbols.size() == 0 || data.mappedSymbols[0] is string)
+        && data.signalBias in ['BULLISH', 'NEUTRAL', 'HEDGED', 'DEFENSIVE']
+        && (data.confidenceScore is int) && data.confidenceScore >= 0 && data.confidenceScore <= 100
+        && data.recommendedVaultAcct is string && data.recommendedVaultAcct.size() >= 1 && data.recommendedVaultAcct.size() <= 64
+        && data.modelUsed is string && data.modelUsed.size() >= 1 && data.modelUsed.size() <= 64
+        && isRecentTimestamp(data.createdAt);
+    }
+
+    function isValidVaultAutoAccount(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.accountCode is string && data.accountCode.size() >= 3 && data.accountCode.size() <= 48
+        && data.accountCode.matches('^[a-z0-9._\\-]+\\.acct$')
+        && data.vaultLabel is string && data.vaultLabel.size() >= 2 && data.vaultLabel.size() <= 80
+        && data.trancheCode in ['SUB_ACCT_A', 'SUB_ACCT_B', 'SUB_ACCT_C', 'SUB_ACCT_D', 'CUSTOM']
+        && (data.baseCapitalUsd is number) && data.baseCapitalUsd >= 100 && data.baseCapitalUsd <= 100000000000
+        && data.riskTier in ['CONSERVATIVE', 'BALANCED', 'TACTICAL']
+        && (data.maxOrderNotionalUsd is number) && data.maxOrderNotionalUsd >= 50 && data.maxOrderNotionalUsd <= 10000000000
+        && (data.stopDrawdownPct is number) && data.stopDrawdownPct >= 1 && data.stopDrawdownPct <= 50
+        && (data.autoTradeEnabled is bool)
+        && data.scienceFocus is string && data.scienceFocus.size() >= 1 && data.scienceFocus.size() <= 80
+        && data.lastProposalAction in ['NONE', 'BUY', 'SELL', 'REBALANCE', 'HEDGE', 'HOLD']
+        && data.lastProposalSymbol is string && data.lastProposalSymbol.size() <= 16
+        && (data.lastProposalQty is number) && data.lastProposalQty >= 0 && data.lastProposalQty <= 1000000000
+        && (data.lastProposalPrice is number) && data.lastProposalPrice >= 0 && data.lastProposalPrice <= 100000000
+        && data.lastProposalRationale is string && data.lastProposalRationale.size() <= 500
+        && data.lastScienceCitation is string && data.lastScienceCitation.size() <= 240
+        && data.lastModelUsed is string && data.lastModelUsed.size() <= 64
         && isRecentTimestamp(data.createdAt)
         && isRecentTimestamp(data.updatedAt);
     }
@@ -530,6 +572,51 @@ service cloud.firestore {
 
       allow update: if false;
       allow delete: if isSignedIn() && isValidId(envelopeId) && (isAdmin() || existing().ownerId == request.auth.uid);
+    }
+
+    // --- /scienceAssimilations/{docId}: Gemini assimilated science briefs ---
+    match /scienceAssimilations/{docId} {
+      allow get: if isSignedIn() && isValidId(docId) && (isAdmin() || existing().ownerId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.ownerId == request.auth.uid);
+
+      allow create: if isSignedIn()
+        && isValidId(docId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().keys().hasAll(['ownerId', 'ownerName', 'title', 'domainCategory', 'sourceExcerpt', 'assimilatedSummary', 'keyFindings', 'mappedSymbols', 'signalBias', 'confidenceScore', 'recommendedVaultAcct', 'modelUsed', 'createdAt'])
+        && incoming().keys().hasOnly(['ownerId', 'ownerName', 'title', 'domainCategory', 'sourceExcerpt', 'assimilatedSummary', 'keyFindings', 'mappedSymbols', 'signalBias', 'confidenceScore', 'recommendedVaultAcct', 'modelUsed', 'createdAt'])
+        && isValidScienceAssimilation(incoming());
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(docId) && (isAdmin() || existing().ownerId == request.auth.uid);
+    }
+
+    // --- /vaultAutoAccounts/{accountId}: Per-vault .acct auto-trading policies & proposals ---
+    match /vaultAutoAccounts/{accountId} {
+      allow get: if isSignedIn() && isValidId(accountId) && (isAdmin() || existing().ownerId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.ownerId == request.auth.uid);
+
+      allow create: if isSignedIn()
+        && isValidId(accountId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().keys().hasAll(['ownerId', 'accountCode', 'vaultLabel', 'trancheCode', 'baseCapitalUsd', 'riskTier', 'maxOrderNotionalUsd', 'stopDrawdownPct', 'autoTradeEnabled', 'scienceFocus', 'lastProposalAction', 'lastProposalSymbol', 'lastProposalQty', 'lastProposalPrice', 'lastProposalRationale', 'lastScienceCitation', 'lastModelUsed', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'accountCode', 'vaultLabel', 'trancheCode', 'baseCapitalUsd', 'riskTier', 'maxOrderNotionalUsd', 'stopDrawdownPct', 'autoTradeEnabled', 'scienceFocus', 'lastProposalAction', 'lastProposalSymbol', 'lastProposalQty', 'lastProposalPrice', 'lastProposalRationale', 'lastScienceCitation', 'lastModelUsed', 'createdAt', 'updatedAt'])
+        && isValidVaultAutoAccount(incoming());
+
+      allow update: if isSignedIn()
+        && isValidId(accountId)
+        && isValidVaultAutoAccount(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().accountCode == existing().accountCode
+        && incoming().createdAt == existing().createdAt
+        && (isAdmin() || existing().ownerId == request.auth.uid)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'vaultLabel', 'trancheCode', 'baseCapitalUsd', 'riskTier', 'maxOrderNotionalUsd',
+          'stopDrawdownPct', 'autoTradeEnabled', 'scienceFocus', 'lastProposalAction',
+          'lastProposalSymbol', 'lastProposalQty', 'lastProposalPrice',
+          'lastProposalRationale', 'lastScienceCitation', 'lastModelUsed', 'updatedAt'
+        ]);
+
+      allow delete: if isSignedIn() && isValidId(accountId) && (isAdmin() || existing().ownerId == request.auth.uid);
     }
   }
 }
