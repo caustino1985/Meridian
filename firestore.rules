@@ -117,7 +117,8 @@ service cloud.firestore {
           'WORKFLOW_CREATED', 'WORKFLOW_APPROVED', 'WORKFLOW_REJECTED', 'ACCESS_REQUESTED',
           'INSTRUMENT_CREATED', 'INSTRUMENT_UPDATED', 'ORDER_TICKET_CREATED',
           'ORDER_TICKET_APPROVED', 'ORDER_TICKET_REJECTED', 'ORDER_TICKET_ROUTED',
-          'VENUE_CONFIGURED', 'HOUSING_PLAN_UPDATED'
+          'VENUE_CONFIGURED', 'HOUSING_PLAN_UPDATED',
+          'PROTOCOL_BLOCK_SEALED', 'PROTOCOL_ENVELOPE_TRANSLATED', 'CUSIP_VERIFIED'
         ]
         && data.targetType is string && data.targetType.size() >= 1 && data.targetType.size() <= 40
         && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128
@@ -182,6 +183,31 @@ service cloud.firestore {
         && data.notes is string && data.notes.size() <= 240
         && isRecentTimestamp(data.createdAt)
         && isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidProtocolBlock(data) {
+      return data.ownerId is string && data.ownerId == request.auth.uid
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80
+        && (data.blockIndex is int) && data.blockIndex >= 1 && data.blockIndex <= 1000000
+        && data.eventType is string && data.eventType.size() >= 2 && data.eventType.size() <= 64
+        && data.protocolStandard in ['FIX_4_4', 'FIX_5_0', 'ISO_20022', 'OSIP_DAG', 'CUSIP_P1', 'DYREO_P2']
+        && data.instrumentSymbol is string && data.instrumentSymbol.size() >= 1 && data.instrumentSymbol.size() <= 32
+        && data.prevHash is string && data.prevHash.size() == 64
+        && data.payloadDigest is string && data.payloadDigest.size() == 64
+        && data.blockHash is string && data.blockHash.size() == 64
+        && data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 240
+        && isRecentTimestamp(data.createdAt);
+    }
+
+    function isValidProtocolEnvelope(data) {
+      return data.ownerId is string && data.ownerId == request.auth.uid
+        && data.instrumentSymbol is string && data.instrumentSymbol.size() >= 1 && data.instrumentSymbol.size() <= 32
+        && data.sourceProtocol in ['FIX_4_4', 'FIX_5_0', 'ISO_20022', 'REST', 'OSIP_DAG']
+        && data.targetProtocol in ['FIX_4_4', 'FIX_5_0', 'ISO_20022', 'REST', 'OSIP_DAG']
+        && data.wirePayload is string && data.wirePayload.size() >= 2 && data.wirePayload.size() <= 8000
+        && data.checksumStatus is string && data.checksumStatus.size() >= 2 && data.checksumStatus.size() <= 60
+        && data.cidDigest is string && data.cidDigest.size() == 64
+        && isRecentTimestamp(data.createdAt);
     }
 
     function isValidHousingPlan(data) {
@@ -473,6 +499,37 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly(['situationStatus', 'monthlyMortgage', 'monthlyIncome', 'daysUntilDue', 'servicerLabel', 'nextActionNote', 'completedDocs', 'outreachNotes', 'updatedAt']);
 
       allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // --- /protocolBlocks/{blockId}: Immutable SHA-256 hash-chained protocol ledger ---
+    match /protocolBlocks/{blockId} {
+      allow get: if isSignedIn() && isValidId(blockId) && (isAdmin() || existing().ownerId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.ownerId == request.auth.uid);
+
+      allow create: if isSignedIn()
+        && isValidId(blockId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().keys().hasAll(['ownerId', 'ownerName', 'blockIndex', 'eventType', 'protocolStandard', 'instrumentSymbol', 'prevHash', 'payloadDigest', 'blockHash', 'summary', 'createdAt'])
+        && incoming().keys().hasOnly(['ownerId', 'ownerName', 'blockIndex', 'eventType', 'protocolStandard', 'instrumentSymbol', 'prevHash', 'payloadDigest', 'blockHash', 'summary', 'createdAt'])
+        && isValidProtocolBlock(incoming());
+
+      allow update, delete: if false;
+    }
+
+    // --- /protocolEnvelopes/{envelopeId}: Cross-protocol translated wire envelopes ---
+    match /protocolEnvelopes/{envelopeId} {
+      allow get: if isSignedIn() && isValidId(envelopeId) && (isAdmin() || existing().ownerId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.ownerId == request.auth.uid);
+
+      allow create: if isSignedIn()
+        && isValidId(envelopeId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().keys().hasAll(['ownerId', 'instrumentSymbol', 'sourceProtocol', 'targetProtocol', 'wirePayload', 'checksumStatus', 'cidDigest', 'createdAt'])
+        && incoming().keys().hasOnly(['ownerId', 'instrumentSymbol', 'sourceProtocol', 'targetProtocol', 'wirePayload', 'checksumStatus', 'cidDigest', 'createdAt'])
+        && isValidProtocolEnvelope(incoming());
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(envelopeId) && (isAdmin() || existing().ownerId == request.auth.uid);
     }
   }
 }

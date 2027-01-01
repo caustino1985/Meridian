@@ -483,3 +483,79 @@ test("Housing plans enforce private owner isolation and schema validation", asyn
   );
 });
 
+test("Protocol vault blocks are immutable, require 64-hex SHA-256 digests, and deny updates/deletes", async () => {
+  const now = new Date(Date.now() - 1000);
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const zero64 = "0".repeat(64);
+  const payload64 = "a".repeat(64);
+  const block64 = "b".repeat(64);
+
+  // Reject short non-SHA256 digest
+  await assertFails(
+    aliceDb.collection("protocolBlocks").doc("blk_bad").set({
+      ownerId: ALICE_UID,
+      ownerName: "Alice",
+      blockIndex: 1,
+      eventType: "CUSIP_VERIFIED",
+      protocolStandard: "CUSIP_P1",
+      instrumentSymbol: "LEU",
+      prevHash: "short",
+      payloadDigest: payload64,
+      blockHash: block64,
+      summary: "Invalid hash length",
+      createdAt: now,
+    })
+  );
+
+  // Accept valid 64-char SHA-256 block
+  await assertSucceeds(
+    aliceDb.collection("protocolBlocks").doc("blk_1").set({
+      ownerId: ALICE_UID,
+      ownerName: "Alice",
+      blockIndex: 1,
+      eventType: "WIRE_ATTESTATION",
+      protocolStandard: "FIX_5_0",
+      instrumentSymbol: "LEU",
+      prevHash: zero64,
+      payloadDigest: payload64,
+      blockHash: block64,
+      summary: "Sealed FIX 5.0 envelope CID",
+      createdAt: now,
+    })
+  );
+
+  // Append-only: reject updates & deletes; isolate from Bob
+  await assertFails(aliceDb.collection("protocolBlocks").doc("blk_1").update({ summary: "Tampered" }));
+  await assertFails(aliceDb.collection("protocolBlocks").doc("blk_1").delete());
+  await assertFails(bobDb.collection("protocolBlocks").doc("blk_1").get());
+});
+
+test("Protocol envelopes enforce enum standards, CID digest format, and disallow updates", async () => {
+  const now = new Date(Date.now() - 1000);
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const cid64 = "c".repeat(64);
+
+  await assertSucceeds(
+    aliceDb.collection("protocolEnvelopes").doc("env_1").set({
+      ownerId: ALICE_UID,
+      instrumentSymbol: "LEU",
+      sourceProtocol: "REST",
+      targetProtocol: "FIX_5_0",
+      wirePayload: "8=FIXT.1.1|9=112|35=D|55=LEU|10=042|",
+      checksumStatus: "Tag 10=042 VERIFIED",
+      cidDigest: cid64,
+      createdAt: now,
+    })
+  );
+
+  await assertFails(
+    aliceDb.collection("protocolEnvelopes").doc("env_1").update({
+      wirePayload: "Tampered",
+    })
+  );
+
+  await assertSucceeds(aliceDb.collection("protocolEnvelopes").doc("env_1").delete());
+});
+
+

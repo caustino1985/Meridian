@@ -64,14 +64,17 @@ import com.example.core.auth.SsoAuthManager
 import com.example.core.auth.authStateFlow
 import com.example.core.data.EnterpriseRepository
 import com.example.core.data.ExtensionRepository
+import com.example.core.data.ProtocolRepository
 import com.example.ui.EnterpriseViewModel
 import com.example.ui.ExtensionViewModel
+import com.example.ui.ProtocolViewModel
 import com.example.ui.screens.AccessScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.HousingAidScreen
 import com.example.ui.screens.ModulesScreen
 import com.example.ui.screens.OrchestrationScreen
 import com.example.ui.screens.OverviewScreen
+import com.example.ui.screens.ProtocolInteroperabilityScreen
 import com.example.ui.screens.SecurityScreen
 import com.example.ui.screens.WorkflowsScreen
 import com.example.ui.theme.MeridianTheme
@@ -83,6 +86,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 
 const val ROUTE_OVERVIEW = "overview"
 const val ROUTE_ORCHESTRATION = "orchestration"
+const val ROUTE_PROTOCOL = "protocol"
 const val ROUTE_HOUSING = "housing"
 const val ROUTE_MODULES = "modules"
 const val ROUTE_WORKFLOWS = "workflows"
@@ -196,6 +200,24 @@ private fun MeridianAuthenticatedShell(
     },
   )
 
+  val protocolViewModel: ProtocolViewModel = viewModel(
+    key = "proto_${user.uid}",
+    factory = viewModelFactory {
+      initializer {
+        val app = checkNotNull(this[APPLICATION_KEY]) {
+          "APPLICATION_KEY missing from CreationExtras"
+        }
+        val databaseId = app.getString(R.string.firestore_database_id)
+        val db = FirebaseFirestore.getInstance(databaseId)
+        ProtocolViewModel(
+          protocolRepository = ProtocolRepository(db),
+          auditRepository = EnterpriseRepository(db),
+          currentUserId = user.uid,
+        )
+      }
+    },
+  )
+
   val profileState by viewModel.profileState.collectAsStateWithLifecycle()
   val activeRole by viewModel.activeRole.collectAsStateWithLifecycle()
   val tokenSnapshot by viewModel.tokenSnapshot.collectAsStateWithLifecycle()
@@ -214,6 +236,21 @@ private fun MeridianAuthenticatedShell(
   val extFeedback by extensionViewModel.feedbackMessage.collectAsStateWithLifecycle()
   val extBusy by extensionViewModel.isBusy.collectAsStateWithLifecycle()
 
+  val protocolBlocksState by protocolViewModel.protocolBlocksState.collectAsStateWithLifecycle()
+  val protocolEnvelopesState by protocolViewModel.protocolEnvelopesState.collectAsStateWithLifecycle()
+  val translatedEnvelope by protocolViewModel.translatedEnvelope.collectAsStateWithLifecycle()
+  val customFixValidation by protocolViewModel.customFixValidation.collectAsStateWithLifecycle()
+  val cusipResult by protocolViewModel.cusipResult.collectAsStateWithLifecycle()
+  val cusipError by protocolViewModel.cusipError.collectAsStateWithLifecycle()
+  val quantSuite by protocolViewModel.quantSuite.collectAsStateWithLifecycle()
+  val dyreoAllocation by protocolViewModel.dyreoAllocation.collectAsStateWithLifecycle()
+  val mortarResult by protocolViewModel.mortarResult.collectAsStateWithLifecycle()
+  val chainReport by protocolViewModel.chainReport.collectAsStateWithLifecycle()
+  val parliamentContacts by protocolViewModel.parliamentContacts.collectAsStateWithLifecycle()
+  val protoFeedback by protocolViewModel.feedback.collectAsStateWithLifecycle()
+  val protoBusy by protocolViewModel.isBusy.collectAsStateWithLifecycle()
+  val isFetchingParliament by protocolViewModel.isFetchingParliament.collectAsStateWithLifecycle()
+
   val snackbarHostState = remember { SnackbarHostState() }
   LaunchedEffect(bannerMessage) {
     bannerMessage?.let { msg ->
@@ -225,6 +262,12 @@ private fun MeridianAuthenticatedShell(
     extFeedback?.let { msg ->
       snackbarHostState.showSnackbar(msg)
       extensionViewModel.clearFeedback()
+    }
+  }
+  LaunchedEffect(protoFeedback) {
+    protoFeedback?.let { msg ->
+      snackbarHostState.showSnackbar(msg)
+      protocolViewModel.clearFeedback()
     }
   }
 
@@ -317,6 +360,7 @@ private fun MeridianAuthenticatedShell(
                 workflowsState = workflowsState,
                 auditLogsState = auditLogsState,
                 onNavigateOrchestration = { navigateTo(ROUTE_ORCHESTRATION) },
+                onNavigateProtocol = { navigateTo(ROUTE_PROTOCOL) },
                 onNavigateHousing = { navigateTo(ROUTE_HOUSING) },
                 onNavigateModules = { navigateTo(ROUTE_MODULES) },
                 onNavigateWorkflows = { navigateTo(ROUTE_WORKFLOWS) },
@@ -342,6 +386,43 @@ private fun MeridianAuthenticatedShell(
                 onMarkTicketRouted = extensionViewModel::markTicketRoutedExternally,
                 onRegisterVenue = extensionViewModel::registerVenueConnection,
                 onDeleteVenue = extensionViewModel::deleteVenueConnection,
+                onNavigateProtocol = { navigateTo(ROUTE_PROTOCOL) },
+              )
+            }
+            composable(ROUTE_PROTOCOL) {
+              ProtocolInteroperabilityScreen(
+                instrumentsState = instrumentsState,
+                protocolBlocksState = protocolBlocksState,
+                protocolEnvelopesState = protocolEnvelopesState,
+                translatedEnvelope = translatedEnvelope,
+                customFixValidation = customFixValidation,
+                cusipResult = cusipResult,
+                cusipError = cusipError,
+                quantSuite = quantSuite,
+                dyreoAllocation = dyreoAllocation,
+                mortarResult = mortarResult,
+                chainReport = chainReport,
+                parliamentContacts = parliamentContacts,
+                isBusy = protoBusy,
+                isFetchingParliament = isFetchingParliament,
+                onNavigateBack = {
+                  if (!navController.popBackStack()) {
+                    navigateTo(ROUTE_OVERVIEW)
+                  }
+                },
+                onTranslateWire = protocolViewModel::translateWireMessage,
+                onValidateCustomFix = protocolViewModel::validateCustomFixPayload,
+                onSaveEnvelope = protocolViewModel::saveTranslatedEnvelope,
+                onSealEnvelopeBlock = protocolViewModel::sealWireEnvelopeBlock,
+                onDeleteEnvelope = protocolViewModel::deleteEnvelope,
+                onVerifyCusip = protocolViewModel::verifyCusip,
+                onRunQuant = protocolViewModel::execute31Algorithms,
+                onSealQuantBlock = protocolViewModel::sealQuantSuiteBlock,
+                onUpdateDyreo = protocolViewModel::updateDyreoAllocation,
+                onSealDyreoBlock = protocolViewModel::sealDyreoBlock,
+                onEvaluateMortar = protocolViewModel::evaluateMortar,
+                onVerifyChain = protocolViewModel::verifyLedgerChain,
+                onSearchParliament = protocolViewModel::fetchLiveParliament,
               )
             }
             composable(ROUTE_HOUSING) {

@@ -88,7 +88,8 @@
             "WORKFLOW_CREATED", "WORKFLOW_APPROVED", "WORKFLOW_REJECTED", "ACCESS_REQUESTED",
             "INSTRUMENT_CREATED", "INSTRUMENT_UPDATED", "ORDER_TICKET_CREATED",
             "ORDER_TICKET_APPROVED", "ORDER_TICKET_REJECTED", "ORDER_TICKET_ROUTED",
-            "VENUE_CONFIGURED", "HOUSING_PLAN_UPDATED"
+            "VENUE_CONFIGURED", "HOUSING_PLAN_UPDATED",
+            "PROTOCOL_BLOCK_SEALED", "PROTOCOL_ENVELOPE_TRANSLATED", "CUSIP_VERIFIED"
           ]
         },
         "targetType": { "type": "string" },
@@ -188,6 +189,41 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "situationStatus", "monthlyMortgage", "monthlyIncome", "daysUntilDue", "servicerLabel", "nextActionNote", "completedDocs", "outreachNotes", "createdAt", "updatedAt"]
+    },
+    "ProtocolBlock": {
+      "title": "ProtocolBlock",
+      "description": "Immutable SHA-256 hash-chained protocol vault block.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "blockIndex": { "type": "integer" },
+        "eventType": { "type": "string" },
+        "protocolStandard": { "type": "string", "enum": ["FIX_4_4", "FIX_5_0", "ISO_20022", "OSIP_DAG", "CUSIP_P1", "DYREO_P2"] },
+        "instrumentSymbol": { "type": "string" },
+        "prevHash": { "type": "string" },
+        "payloadDigest": { "type": "string" },
+        "blockHash": { "type": "string" },
+        "summary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ownerName", "blockIndex", "eventType", "protocolStandard", "instrumentSymbol", "prevHash", "payloadDigest", "blockHash", "summary", "createdAt"]
+    },
+    "ProtocolEnvelope": {
+      "title": "ProtocolEnvelope",
+      "description": "Cross-protocol translated wire envelope with FIX/ISO checksum and Merkle CID verification.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "instrumentSymbol": { "type": "string" },
+        "sourceProtocol": { "type": "string", "enum": ["FIX_4_4", "FIX_5_0", "ISO_20022", "REST", "OSIP_DAG"] },
+        "targetProtocol": { "type": "string", "enum": ["FIX_4_4", "FIX_5_0", "ISO_20022", "REST", "OSIP_DAG"] },
+        "wirePayload": { "type": "string" },
+        "checksumStatus": { "type": "string" },
+        "cidDigest": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "instrumentSymbol", "sourceProtocol", "targetProtocol", "wirePayload", "checksumStatus", "cidDigest", "createdAt"]
     }
   },
   "firestore": {
@@ -199,6 +235,8 @@
     "/instruments/{instrumentId}": { "schema": { "$ref": "#/entities/FinancialInstrument" }, "description": "Master registry of financial instruments governed in Meridian." },
     "/orderTickets/{ticketId}": { "schema": { "$ref": "#/entities/OrderTicket" }, "description": "Maker-checker institutional order-intent tickets." },
     "/venueConnections/{connectionId}": { "schema": { "$ref": "#/entities/VenueConnection" }, "description": "Secret-free external venue gateway metadata." },
-    "/housingPlans/{userId}": { "schema": { "$ref": "#/entities/HousingSupportPlan" }, "description": "Private housing hardship planning state per user." }
+    "/housingPlans/{userId}": { "schema": { "$ref": "#/entities/HousingSupportPlan" }, "description": "Private housing hardship planning state per user." },
+    "/protocolBlocks/{blockId}": { "schema": { "$ref": "#/entities/ProtocolBlock" }, "description": "Immutable SHA-256 hash-chained protocol ledger blocks." },
+    "/protocolEnvelopes/{envelopeId}": { "schema": { "$ref": "#/entities/ProtocolEnvelope" }, "description": "Cross-protocol translated wire envelopes." }
   }
 }

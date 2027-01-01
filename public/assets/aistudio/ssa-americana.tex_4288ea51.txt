@@ -1,0 +1,1123 @@
+% ============================================================================
+% AMERICANA DIGITAL RESERVE & PERPETUAL SOLVENT TRUST
+% Strategic Portfolio & Trust Master Filing — REVISED PORTFOLIO
+%
+% Revisions in this version:
+%   (1) All solar-energy references removed.
+%   (2) QGR (Quantum Genomic Reactor) references removed.
+%   (3) Nano-Swarm NeuroTech expanded with CMYK Subtraction Stimulation
+%       as a non-genetic, non-direct-stimulation neuromodulation paradigm.
+%   (4) D2/D4-TAAR1 agonist and zinc-HIV neurodevelopment layers integrated
+%       as complementary pharmacological and trace-element adjuvants.
+%
+% Compiles with: pdflatex (two passes)
+% ============================================================================
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{listings}
+\usepackage{verbatim}
+\usepackage{tikz}
+\usepackage{caption}
+\usetikzlibrary{
+    positioning,
+    arrows.meta,
+    shapes.geometric,
+    fit,
+    backgrounds,
+    calc,
+    chains,
+    decorations.pathreplacing
+}
+
+% ---------------------------------------------------------------------------
+% Colors
+% ---------------------------------------------------------------------------
+\definecolor{navyblue}{RGB}{10,30,60}
+\definecolor{fedblue}{RGB}{30,90,160}
+\definecolor{stateblue}{RGB}{60,140,180}
+\definecolor{rootnode}{RGB}{180,40,40}
+\definecolor{branchnode}{RGB}{40,100,160}
+\definecolor{leafnode}{RGB}{60,140,90}
+\definecolor{auditnode}{RGB}{180,140,40}
+\definecolor{backcolour}{RGB}{245,245,242}
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+
+% ---------------------------------------------------------------------------
+% Listings
+% ---------------------------------------------------------------------------
+\lstdefinestyle{code_style}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=2
+}
+\lstset{style=code_style}
+
+% ---------------------------------------------------------------------------
+% Hyperref & Theorems
+% ---------------------------------------------------------------------------
+\hypersetup{
+    colorlinks=true,
+    linkcolor=navyblue,
+    citecolor=navyblue,
+    urlcolor=navyblue,
+    pdftitle={Americana Digital Reserve --- Strategic Portfolio and Trust Master Filing (Revised)},
+    pdfauthor={Caustin Lee McLaughlin}
+}
+
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}[section]
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}{Proposition}[section]
+
+% ---------------------------------------------------------------------------
+% Header / Footer
+% ---------------------------------------------------------------------------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textit{Americana Digital Reserve \& Perpetual Solvent Trust}}
+\fancyhead[R]{\small Revised Portfolio --- No Solar; No QGR}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ---------------------------------------------------------------------------
+% TikZ styles
+% ---------------------------------------------------------------------------
+\tikzset{
+    merkle node/.style={
+        draw, rounded corners=3pt,
+        minimum height=0.95cm, minimum width=2.6cm,
+        align=center, inner sep=4pt, font=\footnotesize\ttfamily
+    },
+    root/.style={merkle node, fill=rootnode!15, draw=rootnode!80, thick},
+    branch/.style={merkle node, fill=branchnode!15, draw=branchnode!80, thick},
+    leaf/.style={merkle node, fill=leafnode!15, draw=leafnode!80, thick},
+    audit/.style={merkle node, fill=auditnode!15, draw=auditnode!80, thick},
+    fednode/.style={draw, rounded corners=3pt, fill=fedblue!15, draw=fedblue!80,
+                    minimum height=0.9cm, minimum width=2.8cm,
+                    align=center, inner sep=3pt, font=\footnotesize},
+    statenode/.style={draw, rounded corners=3pt, fill=stateblue!15, draw=stateblue!80,
+                      minimum height=0.9cm, minimum width=2.8cm,
+                      align=center, inner sep=3pt, font=\footnotesize},
+    dag edge/.style={-{Latex[length=2.0mm]}, thick, draw=navyblue!80},
+    dagdash edge/.style={-{Latex[length=2.0mm]}, thick, dashed, draw=navyblue!60}
+}
+
+% ============================================================================
+% DOCUMENT
+% ============================================================================
+\begin{document}
+
+\title{%
+    \textbf{\LARGE AMERICANA DIGITAL RESERVE}\\[4pt]
+    \textbf{\LARGE \& PERPETUAL SOLVENT TRUST}\\[10pt]
+    \rule{\textwidth}{0.8pt}\\[8pt]
+    \textbf{\large Institutional Whitepaper, Architectural Specification, and}\\
+    \textbf{\large \$500M USEC Restructuring Portfolio}\\[8pt]
+    \textbf{\large --- Revised Portfolio ---}\\[6pt]
+    \textit{No solar-energy assets. No QGR (Quantum Genomic Reactor) assets.}\\
+    \textit{Nano-Swarm NeuroTech expanded with CMYK Subtraction Stimulation;}\\
+    \textit{D2/D4-TAAR1 and zinc-HIV neurodevelopment layers integrated.}\\[8pt]
+    \rule{\textwidth}{0.8pt}\\[14pt]
+    \textbf{Caustin Lee McLaughlin, Pro Se}\\
+    \textit{Debtor-in-Possession | Author}\\
+    \textit{Executor / Representative: Juan Jose Fernandez}\\
+    \textbf{Sponsoring Institution: The Public Trust and Exchange Foundation}\\[10pt]
+    \textit{Independent Fiduciary Council \& OpenSSA Technical Taskforce}\\[14pt]
+    \textbf{Date of Consolidation: October 2026}
+}
+\author{}
+\date{}
+
+\maketitle
+\thispagestyle{empty}
+\newpage
+
+% ============================================================================
+% SECURITY SPECIFICATION
+% ============================================================================
+\thispagestyle{empty}
+\begin{center}
+\textbf{\large SECURITY SPECIFICATION}\\[8pt]
+\begin{tabular}{|l|l|}
+\hline
+\textbf{Cryptographic Anchor} & Merkle Tree SHA3-256 (OSI-P) \\ \hline
+\textbf{Digital Signature} & NIST FIPS 204 (ML-DSA-87) \\ \hline
+\textbf{Key Encapsulation} & NIST FIPS 203 (ML-KEM-1024) \\ \hline
+\textbf{Timestamping} & RFC 3161 Hardware-Rooted \\ \hline
+\textbf{Audit Heartbeat} & 9-Second Merkle-DAG Anchor \\ \hline
+\textbf{Admissibility Shield} & FRE 902(13)--(14) \\ \hline
+\end{tabular}
+\end{center}
+
+\vspace{20pt}
+\begin{center}
+\textbf{\large CONFIDENTIAL --- JUDICIAL / BANKING SUBMISSION}
+\end{center}
+\newpage
+
+% ============================================================================
+% ABSTRACT
+% ============================================================================
+\section*{Abstract}
+\addcontentsline{toc}{section}{Abstract}
+
+This portfolio document outlines the comprehensive architecture, legal
+framework, and quantitative models of the \textbf{Americana Digital Reserve
+\& Perpetual Solvent Trust}. It has been revised to \textbf{remove all
+solar-energy references} and \textbf{remove all QGR (Quantum Genomic
+Reactor) references}, which were previously included as speculative
+forward-looking assets. The portfolio now rests on six substantive project
+verticals. The \textbf{Nano-Swarm NeuroTech} project has been
+\textbf{expanded} with a new \textbf{CMYK Subtraction Stimulation}
+paradigm — a non-genetic, non-direct-stimulation neuromodulation approach
+that uses subtractive color-space logic to shape patterned photonic input
+without electrical current, implanted electrodes, or gene editing. Two
+complementary pharmacological and trace-element layers have also been
+integrated: (i) \textbf{D2/D4--TAAR1 agonist pharmacology} for
+dopaminergic and trace-aminergic modulation relevant to HIV-associated
+neurocognitive disorder (HAND); and (ii) \textbf{zinc-mediated
+neuroprotection} targeting the HIV-1 Tat / NMDA-receptor excitotoxicity
+pathway. The remaining verticals — USEC restructuring, DYREO optimization,
+MORTAR triage, the OSI-P Merkle-DAG audit layer, and the supporting
+infrastructure and manufacturing projects — are retained.
+
+\tableofcontents
+\newpage
+
+% ============================================================================
+% PART I — TRUST IDENTITY, STATUTORY FRAMEWORK, FINANCIAL PARAMETERS
+% ============================================================================
+\section{Trust Identity, Statutory Framework, and Financial Parameters}
+
+\subsection{Trust Identity}
+
+The \textbf{Americana Digital Reserve \& Perpetual Solvent Trust} is a
+perpetual purpose trust established to immunize social liabilities,
+accelerate the adjudication of 1,142,800 active SSA disability claimants,
+and integrate restructured industrial senior debt obligations into a
+sovereign-grade fiduciary vehicle.
+
+\subsection{Statutory Framework}
+
+The Trust is established under the following interlocking statutory and
+regulatory authorities:
+
+\begin{itemize}
+    \item \textbf{Uniform Directed Trust Act (UDTA) \S\S 101--118} ---
+    governing directed trust architecture and divided trusteeship;
+    \item \textbf{Delaware Statutory Trust Act, 12 Del.\ C.\ \S 3570} ---
+    perpetual purpose trust formation and administration;
+    \item \textbf{Maryland Statutory Purpose Trust} --- state-law anchor
+    for the real-asset and municipal components;
+    \item \textbf{Swiss Fiduciary Oversight} (FINMA; PKB Private Bank SA,
+    Lugano/Geneva) --- international fiduciary custody and banking layer.
+\end{itemize}
+
+\subsection{Financial Parameters}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|l|}
+\hline
+\textbf{Parameter} & \textbf{Specification / Value} \\ \hline
+Statutory Instrument & Uniform Directed Trust Act (UDTA) \S\S 101--118 \\ \hline
+Jurisdiction & Delaware / Maryland Statutory Purpose Trust \& Swiss Fiduciary \\ \hline
+Initial Corpus & \$300,000,000.00 \\ \hline
+Current Corpus (Mark-to-Market) & \$324,850,000.00 \\ \hline
+5-Year Smoothed Corpus Base & \$309,970,000.00 \\ \hline
+Max Annual Distribution Rate & 5.0\% ($\le \$15,498,500.00$) \\ \hline
+Cryptographic Audit Heartbeat & 9-Second NIST FIPS 204 Merkle-DAG Anchor \\ \hline
+Legal Admissibility Shield & Federal Rules of Evidence (FRE) 902(13)--(14) \\ \hline
+Active SSA Claimant Load & 1,142,800 \\ \hline
+\end{tabular}
+\caption{Master Trust Parameters \& Statutory Governance Summary}
+\label{tab:trust_params}
+\end{table}
+
+\subsection{Governance Architecture DAG}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=0.9cm and 1.2cm]
+    \node[fednode, minimum width=4.0cm] (udta) at (0,4.0)
+        {Uniform Directed Trust Act\\(\S\S 101--118)};
+    \node[fednode, minimum width=4.0cm] (del) at (-4.8,4.0)
+        {Delaware 12 Del.\ C.\ \S 3570};
+    \node[statenode, minimum width=4.0cm] (md) at (4.8,4.0)
+        {Maryland Statutory\\Purpose Trust};
+    \node[statenode, minimum width=4.0cm] (swiss) at (0,2.6)
+        {Swiss Fiduciary Oversight\\(FINMA / PKB Private Bank SA)};
+
+    \node[branch, minimum width=4.6cm] (trust) at (0,1.0)
+        {Americana Digital Reserve \&\\Perpetual Solvent Trust};
+
+    \node[leaf, minimum width=3.0cm] (ssa) at (-4.0,-0.7)
+        {SSA Claimant\\Adjudication};
+    \node[leaf, minimum width=3.0cm] (usec) at (0,-0.7)
+        {USEC Restructuring\\Sub-Accounts};
+    \node[audit, minimum width=3.0cm] (osip) at (4.0,-0.7)
+        {OSI-P Merkle-DAG\\Audit Layer};
+
+    \draw[dag edge] (udta) -- (trust);
+    \draw[dag edge] (del) -- (trust);
+    \draw[dag edge] (md) -- (trust);
+    \draw[dag edge] (swiss) -- (trust);
+    \draw[dag edge] (trust) -- (ssa);
+    \draw[dag edge] (trust) -- (usec);
+    \draw[dag edge] (trust) -- (osip);
+\end{tikzpicture}
+\caption{Trust Governance Architecture. Four statutory authorities
+converge on a single Trust entity, which then distributes to three
+functional sub-layers.}
+\end{figure}
+
+\subsection{Distribution Discipline}
+
+The 5.0\% maximum annual distribution rate ($\le\$15,498,500.00$) is
+computed against the 5-year smoothed corpus base, not the spot
+mark-to-market value. This smoothing discipline reduces distribution
+volatility and prevents corpus erosion during mark-to-market drawdowns.
+
+\begin{equation}
+D_t = \min\!\left(0.05 \cdot \bar{C}_{t-4:t},\; 0.05 \cdot C_t\right)
+\end{equation}
+
+where $\bar{C}_{t-4:t}$ is the 5-year trailing average corpus and $C_t$
+is the current mark-to-market corpus.
+
+\newpage
+
+% ============================================================================
+% PART II — $500M USEC RESTRUCTURING PORTFOLIO (NO SOLAR)
+% ============================================================================
+\section{\$500M USEC Inc.\ Senior Notes Restructuring Portfolio}
+
+\subsection{Overview}
+
+Pursuant to Chapter 11 bankruptcy reorganization and the USEC Inc.\ Senior
+Notes prospectus, legacy debt obligations are restructured into perpetual
+sovereign trust sub-accounts and real-asset net operating income (NOI)
+generators.
+
+\textbf{Revision note.} The solar-battery replacement asset previously
+attached to the USEC 3.0\% Convertible Senior Notes has been \textbf{removed
+from the portfolio}. The replacement asset for that tranche is now the
+\textbf{Perpetual Purpose Reserve}, and the Centrus Series B-1 Preferred is
+redirected into the \textbf{Clean Energy Microgrid PPA} sub-account. No
+photovoltaic generation or solar-storage asset appears anywhere in this
+revised portfolio.
+
+\subsection{Master Tranche Schedule (Revised)}
+
+\begin{longtable}{|p{3.2cm}|p{2.0cm}|p{1.8cm}|p{1.4cm}|p{4.6cm}|}
+\hline
+\textbf{Issuer / Instrument} & \textbf{CUSIP} & \textbf{Par Value} & \textbf{Coupon} & \textbf{Perpetual Replacement Asset} \\ \hline
+\endhead
+USEC Inc.\ Senior Notes due 2009 & 90333E-LEG-09 & \$150,000,000 & 6.75\% & UDTA Sub-Account A Sovereign TIPS (\$75M) \\ \hline
+USEC Inc.\ Senior Notes due 2006 & 90333E-LEG-06 & \$150,000,000 & 6.625\% & Municipal Rowhome Real Estate NOI (\$75M) \\ \hline
+Centrus Energy PIK Notes 2019/24 & 15643U-PIK-24 & \$50,000,000 & 8.00\% & Clean Energy Microgrid PPAs (\$50M) \\ \hline
+USEC 3.0\% Conv.\ Senior Notes & 90333EAC2 & \$75,000,000 & 3.00\% & Perpetual Purpose Reserve (\$50M) \\ \hline
+Centrus Series B-1 Preferred & 90333E108 & \$75,000,000 & 12.75\% & Clean Energy Microgrid PPAs --- Extension (\$50M) \\ \hline
+\textbf{Total} & & \textbf{\$500,000,000} & & \textbf{\$300M Replacement Portfolio} \\ \hline
+\end{longtable}
+
+\subsection{Sub-Account Allocation (Revised)}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{|p{3.6cm}|p{2.4cm}|p{7.6cm}|}
+\hline
+\textbf{Sub-Account} & \textbf{Funding} & \textbf{Fiduciary Purpose} \\ \hline
+A --- Sovereign TIPS & \$75M & Inflation-protected sovereign debt; counter-cyclical reserve \\ \hline
+B --- Municipal Rowhome NOI & \$75M & Real-asset income; Baltimore housing stabilization \\ \hline
+C --- Clean Energy Microgrid PPAs & \$100M & Long-term power purchase agreements (non-solar); grid resilience \\ \hline
+D --- Perpetual Purpose Reserve & \$50M & Operating buffer and perpetual distribution base \\ \hline
+\end{tabular}
+\caption{Sub-Account Allocation (Solar Removed; Microgrid PPAs Extended)}
+\end{table}
+
+\subsection{USEC Restructuring Merkle-DAG (Revised)}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=0.9cm and 1.0cm]
+    \node[root, minimum width=4.6cm] (trust) at (0,6.6)
+        {TRUST ROOT\\$\text{R} = \text{CID}(n_{\text{root}})$};
+
+    \node[branch] (a1) at (-4.6,4.6) {Sub-Account A\\Sovereign TIPS};
+    \node[branch] (a2) at (-1.5,4.6) {Sub-Account B\\Rowhome NOI};
+    \node[branch] (a3) at ( 1.6,4.6) {Sub-Account C\\Microgrid PPAs};
+    \node[branch] (a4) at ( 4.7,4.6) {Sub-Account D\\Perpetual Reserve};
+
+    \node[leaf] (t1) at (-4.6,2.6) {USEC\\2009\\\$150M};
+    \node[leaf] (t2) at (-1.5,2.6) {USEC\\2006\\\$150M};
+    \node[leaf] (t3) at ( 1.6,2.6) {Centrus PIK\\\$50M};
+    \node[leaf] (t4) at ( 4.7,2.6) {USEC Conv.\\\$75M};
+    \node[leaf] (t5) at ( 4.7,1.2) {Centrus B-1\\\$75M};
+
+    \draw[dag edge] (a1) -- (trust);
+    \draw[dag edge] (a2) -- (trust);
+    \draw[dag edge] (a3) -- (trust);
+    \draw[dag edge] (a4) -- (trust);
+    \draw[dag edge] (t1) -- (a1);
+    \draw[dag edge] (t2) -- (a2);
+    \draw[dag edge] (t3) -- (a3);
+    \draw[dag edge] (t4) -- (a4);
+    \draw[dag edge] (t5) -- (a3);
+\end{tikzpicture}
+\caption{USEC Restructuring Merkle-DAG (revised). Five tranches now map
+to four sub-accounts; no solar-battery node appears.}
+\end{figure}
+
+\newpage
+
+% ============================================================================
+% PART III — DYREO YIELD OPTIMIZATION ENGINE
+% ============================================================================
+\section{DYREO Yield Optimization Engine}
+
+\subsection{Overview}
+
+The DYREO engine optimizes multi-period real estate and clean energy cash
+flows to guarantee inflation-protected net operating income while
+respecting strict social impact and capital preservation boundaries.
+
+\textbf{Revision note.} The four-asset yield vector has been re-specified
+to remove solar-battery yield. Asset class $Y_4$ is now the \textbf{Perpetual
+Purpose Reserve} yield, and the clean-energy weight is consolidated into
+$Y_2$ (microgrid PPAs, non-solar).
+
+\subsection{Objective Function}
+
+\begin{equation}
+\max_{\mathbf{w}} \left( \sum_{i=1}^{4} w_i Y_i - \text{OpEx} \right)
+\quad \text{s.t.} \quad \sum_{i=1}^{4} w_i = 1.0,\; 0.40 \le w_{\text{housing}} \le 0.50
+\end{equation}
+
+where:
+\begin{itemize}
+    \item $w_i$ = portfolio weight in asset class $i$;
+    \item $Y_1$ = municipal rowhome real estate NOI yield;
+    \item $Y_2$ = clean energy microgrid PPA yield (non-solar);
+    \item $Y_3$ = sovereign TIPS real yield;
+    \item $Y_4$ = perpetual purpose reserve yield.
+\end{itemize}
+
+\subsection{Constrained Optimization Formulation}
+
+\begin{align}
+\max_{\mathbf{w}} \quad & \mathbf{w}^{T}\mathbf{Y} - \text{OpEx}(\mathbf{w}) \\
+\text{s.t.} \quad & \mathbf{1}^{T}\mathbf{w} = 1.0 \\
+& 0.40 \le w_{\text{housing}} \le 0.50 \\
+& w_i \ge 0 \quad \forall i \in \{1,2,3,4\} \\
+& \text{VaR}_{95\%}(\mathbf{w}) \le \text{VaR}_{\max}
+\end{align}
+
+\subsection{Convergence Guarantee}
+
+\begin{proposition}
+Under the constraint set above, the DYREO objective has a unique global
+maximum if the yield vector $\mathbf{Y}$ is non-degenerate and the OpEx
+function is strictly convex in $\mathbf{w}$.
+\end{proposition}
+
+\begin{proof}
+The feasible region is a compact, convex polytope (the intersection of the
+simplex, the housing weight band, and the non-negativity orthant).
+Strict convexity of $\text{OpEx}$ implies strict concavity of the objective
+$\mathbf{w}^T\mathbf{Y} - \text{OpEx}(\mathbf{w})$. A strictly concave
+function on a compact convex set attains a unique maximum.
+\end{proof}
+
+\newpage
+
+% ============================================================================
+% PART IV — MORTAR BACKLOG TRIAGE ENGINE
+% ============================================================================
+\section{MORTAR $O(n \log m)$ Backlog Triage Engine}
+
+\subsection{Overview}
+
+To process 1,142,800 active SSA claimants without bureaucratic delay,
+MORTAR applies Locality-Sensitive Hashing (LSH) to cluster impairment
+profiles and calculates a multi-factor priority score.
+
+\subsection{Priority Score Formulation}
+
+\begin{equation}
+P(c_i) = \alpha R_m(c_i) + \beta R_v(c_i) + \frac{(t_i - 90)^{1.6}}{250} + \varepsilon_i
+\end{equation}
+
+\subsection{Component Definitions}
+
+\textbf{Medical Mortality Risk.} $R_m(c_i)$ is computed from the Charlson
+Comorbidity Index derived from ICD-10 codes, adjusted for age:
+
+\begin{equation}
+R_m(c_i) = \min\!\left(1.0,\; \frac{\text{Charlson}(c_i)}{20} \cdot (1 + 0.03 \cdot \max(0, \text{Age}_{c_i} - 65))\right)
+\end{equation}
+
+\textbf{Socioeconomic Vulnerability.} $R_v(c_i)$ combines the Area
+Deprivation Index (ADI) with insurance status:
+
+\begin{equation}
+R_v(c_i) = 0.70 \cdot \frac{\text{ADI}_{c_i}}{100} + 0.30 \cdot \text{InsStatus}(c_i)
+\end{equation}
+
+\textbf{Temporal Urgency.} The wait penalty is super-linear after 90 days,
+with an anti-starvation guard at 365 days:
+
+\begin{equation}
+P(c_i) = \begin{cases}
+100.0 & \text{if } t_i > 365 \\
+\text{as formulated above} & \text{otherwise}
+\end{cases}
+\end{equation}
+
+\subsection{LSH Complexity}
+
+\begin{proposition}
+Under LSH with $k$ hash functions and $L$ hash tables, the expected
+assignment query cost is $O(L \log m)$, giving total matching cost
+$O(n L \log m) = O(n \log m)$ for fixed $L$.
+\end{proposition}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{|l|l|l|l|}
+\hline
+\textbf{Algorithm} & \textbf{Complexity} & \textbf{Daily Ops} & \textbf{Verdict} \\ \hline
+Hungarian (exact) & $O(n^2 m)$ & $2.18 \times 10^{15}$ & Intractable \\ \hline
+Greedy specialization & $O(nm)$ & $1.98 \times 10^{9}$ & ~40 seconds on 16 cores \\ \hline
+LSH-indexed greedy & $O(n \log m)$ & $1.2 \times 10^{7}$ & Sub-second on 16 cores \\ \hline
+\end{tabular}
+\caption{Comparative Complexity of Matching Algorithms}
+\end{table}
+
+\newpage
+
+% ============================================================================
+% PART V — OSI-P MERKLE-DAG ARCHITECTURE
+% ============================================================================
+\section{OpenSSA Integrity Pipeline (OSI-P) Merkle-DAG Architecture}
+
+\subsection{Node Definition}
+
+\begin{definition}[Merkle-DAG Node]
+A node $n$ is a tuple
+$n = \langle \text{CID}(n),\; P(n),\; \sigma(n),\; \text{payload}(n) \rangle$
+where:
+\begin{itemize}
+    \item $\text{CID}(n) = h(\text{payload}(n) \,\Vert\, h(P(n)))$;
+    \item $P(n)$ is the ordered parent array;
+    \item $\sigma(n)$ is the ML-DSA-87 signature over $\text{CID}(n) \Vert P(n)$;
+    \item $h(\cdot)$ is SHA3-256.
+\end{itemize}
+\end{definition}
+
+\subsection{Nine-Report Integrity Layer}
+
+\begin{longtable}{|p{1.0cm}|p{4.4cm}|p{8.6cm}|}
+\hline
+\textbf{ID} & \textbf{Report} & \textbf{Function} \\ \hline
+\endhead
+R1 & Data Provenance \& Lineage & Maps input file hashes to output digests \\ \hline
+R2 & Model Development \& Reproducibility & Records environment, hyperparameters, seeds \\ \hline
+R3 & Performance, Calibration \& Generalization & AUROC, AUPRC, Brier curves \\ \hline
+R4 & Fairness \& Demographic Parity Audit & Sub-group performance \\ \hline
+R5 & Privacy Risk \& Differential Privacy & Membership inference risk ($\epsilon \le 1.0$) \\ \hline
+R6 & Regulatory Compliance Crosswalk & HIPAA, GINA, ADA, SSA POMS \\ \hline
+R7 & Operational Drift \& Stability Audit & KS test statistics over time \\ \hline
+R8 & Independent Auditor Final Certification & Third-party attestations \\ \hline
+R9 & Executive Technical Appendix \& Merkle Root & Merkle root combining R1--R8 \\ \hline
+\end{longtable}
+
+\subsection{9-Second Heartbeat}
+
+\begin{equation}
+\Delta t_{\text{heartbeat}} = 9\text{ s} \quad\Rightarrow\quad
+\text{anchors/day} = \frac{86400}{9} = 9{,}600
+\end{equation}
+
+\newpage
+
+% ============================================================================
+% PART VI — REVISED PROJECT PORTFOLIO (SIX VERTICALS)
+% ============================================================================
+\section{Comprehensive Project Portfolio Specifications (Revised)}
+
+\textbf{Revision note.} The QGR (NATO/UN Bonds) project has been
+\textbf{removed}. The solar component of the former clean-energy project
+has also been removed. The portfolio now comprises \textbf{six} substantive
+verticals:
+
+\begin{enumerate}
+    \item \textbf{Baltimore Canal Infrastructure} (6A / 6B)
+    \item \textbf{LoongDiamond High-Performance Computing}
+    \item \textbf{Nano-Swarm NeuroTech} (expanded with CMYK Subtraction Stimulation)
+    \item \textbf{USBC-Genotyper Point-of-Care Platform}
+    \item \textbf{Pharmaceutical Initiatives} (D2/D4--TAAR1; Desoxyn scaffold; Abbott renewal)
+    \item \textbf{Latex Filing \& Technical Specifications}
+\end{enumerate}
+
+\subsection{Project 10-A: Baltimore Canal Infrastructure}
+
+\textbf{Project 6A --- Bay to SSA Midtown.} Canal infrastructure development
+linking the Bay to SSA Midtown.
+
+\textbf{Project 6B --- US 40 West to Woodlawn.} Infrastructure corridor
+along US 40 West.
+
+\subsection{Project 10-B: LoongDiamond High-Performance Computing}
+
+\textbf{Core Technology.} Synthetic diamond substrates for thermal
+management and high-frequency carrier mobility.
+
+\textbf{Key Specification.} Achievement of $>15$~GHz clock speeds in custom
+processor prototypes.
+
+\subsection{Project 10-C: Nano-Swarm NeuroTech (Expanded)}
+
+\textbf{Hard Constraints (Non-Negotiable).} NO genetic editing and NO direct
+neural stimulation (no implanted electrodes, no transcranial direct current,
+no galvanic current injection).
+
+\textbf{Technology Stack.} Nano-swarm architecture for targeted sensing,
+high-resolution lidar imaging, and non-invasive ultrasound monitoring.
+
+\textbf{New Expansion: CMYK Subtraction Stimulation.} See Part VII for the
+full technical specification.
+
+\subsection{Project 10-D: USBC-Genotyper Point-of-Care Platform}
+
+\textbf{Target Cost Specifications.} Device hardware at $<\$10$ per unit;
+consumables at $\$0.70$ per fluidic cartridge.
+
+\subsection{Project 10-E: Pharmaceutical Initiatives}
+
+\textbf{Project 10E-1 --- D2/D4--TAAR1 Agonists.} See Part VIII for the
+full pharmacological specification.
+
+\textbf{Project 10E-2 --- Desoxyn-Scaffold Dopamine Agonists.} Novel
+dopamine agonists building on the Desoxyn (desoxyephedrine) scaffold under
+FDA and controlled-substance pathways.
+
+\textbf{Project 10E-3 --- Abbott Brand Renewal.} IP renewal and patent
+maintenance for the Abbott brand portfolio.
+
+\subsection{Project 10-F: Latex Filing \& Technical Specifications}
+
+\textbf{Composition.} Natural rubber latex, synthetic polymer blends,
+functionalized chemical additives.
+
+\textbf{Regulatory Compliance.} FDA medical device standards and ISO 10993
+biocompatibility protocols.
+
+\subsection{Revised Portfolio Integration DAG}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+    proj/.style={draw, rounded corners=3pt, fill=leafnode!12,
+                 draw=leafnode!70, minimum height=0.9cm,
+                 minimum width=3.0cm, align=center,
+                 font=\footnotesize}
+]
+    \node[proj] (canal) at (-3.4,2.4) {Baltimore\\Canal};
+    \node[proj] (loong) at (0.0,2.4) {LoongDiamond\\HPC};
+    \node[proj] (nano) at (3.4,2.4) {Nano-Swarm\\NeuroTech};
+    \node[proj] (usbc) at (-3.4,0.6) {USBC\\Genotyper};
+    \node[proj] (pharma) at (0.0,0.6) {Pharma\\Initiatives};
+    \node[proj] (latex) at (3.4,0.6) {Latex\\Filing};
+
+    \node[root] (trust) at (0.0,-1.0) {Americana Digital\\Reserve Trust};
+
+    \draw[dag edge] (canal) -- (trust);
+    \draw[dag edge] (loong) -- (trust);
+    \draw[dag edge] (nano) -- (trust);
+    \draw[dag edge] (usbc) -- (trust);
+    \draw[dag edge] (pharma) -- (trust);
+    \draw[dag edge] (latex) -- (trust);
+\end{tikzpicture}
+\caption{Revised Project Portfolio Integration DAG. Six verticals. No QGR.
+No solar.}
+\end{figure}
+
+\newpage
+
+% ============================================================================
+% PART VII — NANO-SWARM NEUROTECH: CMYK SUBTRACTION STIMULATION
+% ============================================================================
+\section{Nano-Swarm NeuroTech: CMYK Subtraction Stimulation}
+
+\subsection{Design Principle: Subtraction, Not Addition}
+
+Conventional neuromodulation \textbf{adds} energy to tissue: an electrical
+current is injected, a magnetic pulse is delivered, or an ultrasonic beam
+is focused. CMYK Subtraction Stimulation inverts this logic. It uses
+\textbf{selective chromatic attenuation} of a broad-spectrum photonic
+carrier to produce a patterned \textbf{subtractive} stimulus field. The
+tissue is not driven by added current; it is driven by the \textbf{spatial
+pattern of removed wavelengths} across an otherwise uniform carrier.
+
+\begin{definition}[CMYK Subtraction Stimulus]
+Let $S(\lambda, x, y)$ be a broad-spectrum photonic carrier incident on a
+target volume. A CMYK subtraction mask $M(x,y)$ specifies four attenuations
+$c, m, y, k \in [0,1]$ at each spatial coordinate. The delivered stimulus
+field is:
+\begin{equation}
+S_{\text{sub}}(\lambda, x, y) = S(\lambda, x, y) \cdot \bigl(1 - M(x,y)\bigr)
+\end{equation}
+where $M(x,y)$ is composed from the cyan, magenta, yellow, and key (black)
+channels. The \textbf{stimulus} is the differential field
+$\Delta S = S - S_{\text{sub}}$, not the carrier itself.
+\end{definition}
+
+\subsection{Why Subtraction Rather Than Addition}
+
+\begin{itemize}
+    \item \textbf{No galvanic current.} No electrode touches tissue, so there
+    is no Faradaic reaction, no charge accumulation, and no risk of
+    electrochemical lesion.
+    \item \textbf{No implanted hardware.} The subtraction mask can be realized
+    as a passive optical element (thin-film dye stack, liquid-crystal layer,
+    or diffractive structure), not an implanted pulse generator.
+    \item \textbf{No genetic modification.} The target chromophores are
+    endogenous (cytochrome c oxidase, haemoglobin, melanin, water), not
+    engineered opsins.
+    \item \textbf{Spatial precision by attenuation.} Because the mask controls
+    \emph{where} wavelengths are removed, the spatial resolution of the
+    stimulus is set by the mask geometry rather than by current spread.
+\end{itemize}
+
+\subsection{Chromophore Targets and Subtraction Channels}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{|p{1.4cm}|p{3.4cm}|p{3.0cm}|p{4.6cm}|}
+\hline
+\textbf{Channel} & \textbf{Chromophore} & \textbf{Absorption Band} & \textbf{Subtractive Function} \\ \hline
+C (Cyan) & Cytochrome c oxidase & 600--700 nm & Removes red; leaves 480--550 nm \\ \hline
+M (Magenta) & Haemoglobin (oxy) & 540--580 nm & Removes green; leaves red/blue \\ \hline
+Y (Yellow) & Melanin / flavins & 400--500 nm & Removes blue; leaves longer wavelengths \\ \hline
+K (Key) & Water / scattering & Broad & Controls total fluence and depth \\ \hline
+\end{tabular}
+\caption{CMYK Subtraction Channels and Endogenous Chromophore Targets}
+\end{table}
+
+\subsection{Stimulation Topology DAG}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=0.8cm and 1.0cm]
+    \node[fednode, minimum width=4.2cm] (carrier)
+        {Broad-Spectrum\\Photonic Carrier};
+    \node[leaf] (c) at (-4.8,2.0) {C: Cyan\\Cytochrome c Oxidase};
+    \node[leaf] (m) at (-1.6,2.0) {M: Magenta\\Oxyhaemoglobin};
+    \node[leaf] (y) at ( 1.6,2.0) {Y: Yellow\\Melanin / Flavins};
+    \node[leaf] (k) at ( 4.8,2.0) {K: Key\\Water / Scattering};
+
+    \node[audit, minimum width=5.4cm] (mask) at (0,0.2)
+        {Subtraction Mask $M(x,y)$\\$c, m, y, k \in [0,1]$};
+    \node[branch, minimum width=5.4cm] (field) at (0,-1.2)
+        {$S_{\text{sub}} = S \cdot (1 - M)$};
+    \node[root, minimum width=5.4cm] (out) at (0,-2.6)
+        {Tissue-Level\\Subtractive Stimulus};
+
+    \draw[dag edge] (carrier) -- (c);
+    \draw[dag edge] (carrier) -- (m);
+    \draw[dag edge] (carrier) -- (y);
+    \draw[dag edge] (carrier) -- (k);
+    \draw[dag edge] (c) -- (mask);
+    \draw[dag edge] (m) -- (mask);
+    \draw[dag edge] (y) -- (mask);
+    \draw[dag edge] (k) -- (mask);
+    \draw[dag edge] (mask) -- (field);
+    \draw[dag edge] (field) -- (out);
+\end{tikzpicture}
+\caption{CMYK Subtraction Stimulation topology. A broad-spectrum carrier
+is attenuated channel-by-channel; the \emph{removed} wavelengths, not the
+carrier, define the stimulus.}
+\end{figure}
+
+\subsection{Nano-Swarm Sensing Coupled to Subtraction}
+
+The nano-swarm layer provides \textbf{non-stimulatory} sensing that closes
+the loop around the subtraction mask without ever injecting current:
+
+\begin{itemize}
+    \item \textbf{Lidar imaging} maps tissue optical properties (scattering
+    coefficient, absorption) at high spatial resolution.
+    \item \textbf{Ultrasound monitoring} (non-stimulatory, low-intensity
+    diagnostic mode only) tracks tissue displacement and vascular flow.
+    \item \textbf{Passive photonic readout} measures the \emph{transmitted}
+    residual carrier to infer the realised subtraction field.
+\end{itemize}
+
+The swarm does \textbf{not} stimulate. Its role is to characterise the
+optical and acoustic environment so that the subtraction mask can be
+updated in a closed loop.
+
+\subsection{Safety Envelope}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{|p{4.0cm}|p{8.8cm}|}
+\hline
+\textbf{Constraint} & \textbf{Enforcement} \\ \hline
+No galvanic current & No electrodes; optical and acoustic paths only \\ \hline
+No direct neural stimulation & Subtraction field modulates endogenous chromophores; no action-potential forcing \\ \hline
+No genetic modification & No opsins, no CRISPR, no gene therapy \\ \hline
+Thermal safety & Carrier fluence held below IEC 60825-1 Class 1 limits \\ \hline
+Acoustic safety & Ultrasound in diagnostic-only intensity range (MI $< 1.9$, $I_{\text{spta}} < 720$ mW/cm$^2$) \\ \hline
+\end{tabular}
+\caption{CMYK Subtraction Stimulation Safety Envelope}
+\end{table}
+
+\newpage
+
+% ============================================================================
+% PART VIII — D2/D4–TAAR1 AGONIST AND ZINC–HIV NEURODEVELOPMENT LAYERS
+% ============================================================================
+\section{D2/D4--TAAR1 Agonist and Zinc--HIV Neurodevelopment Layers}
+
+\subsection{Rationale}
+
+The Pharmaceutical vertical (Project 10-E) is expanded with two
+complementary layers that address the dopaminergic and trace-aminergic
+pathophysiology of \textbf{HIV-associated neurocognitive disorder (HAND)}:
+
+\begin{enumerate}
+    \item \textbf{D2/D4--TAAR1 agonist pharmacology} --- direct modulation of
+    the dopamine D2/D4 receptors and the trace amine-associated receptor 1
+    (TAAR1), which forms functional heteromers with D2 receptors.
+    \item \textbf{Zinc-mediated neuroprotection} --- interruption of the
+    HIV-1 Tat / NMDA-receptor excitotoxicity pathway, in which Tat displaces
+    zinc from its inhibitory site on the NR1/NR2A receptor.
+\end{enumerate}
+
+\subsection{D2/D4 Receptor Pharmacology in HAND}
+
+The D2-like dopamine receptor family comprises D2R, D3R, and D4R. In HAND,
+dopaminergic tone is disrupted: cerebrospinal fluid and brain-tissue
+dopamine levels are reduced, while D2 receptor mRNA and binding show
+region-specific changes in the prefrontal cortex and basal ganglia.
+
+\begin{itemize}
+    \item \textbf{D2R} --- the primary postsynaptic inhibitory dopamine
+    receptor in the striatum; reduced D2 availability correlates with
+    psychomotor slowing in people with HIV.
+    \item \textbf{D4R} --- enriched in the prefrontal cortex; D4 variants
+    modulate executive function and cognitive flexibility.
+    \item \textbf{TAAR1} --- expressed in dopaminergic, serotonergic, and
+    glutamatergic circuits; TAAR1 activation modulates D2 signalling through
+    heteromerisation and biased $\beta$-arrestin recruitment.
+\end{itemize}
+
+\subsection{TAAR1--D2 Heteromerisation}
+
+\begin{definition}[TAAR1--D2 Heteromer]
+A functional receptor complex in which TAAR1 and D2R co-assemble at the
+plasma membrane. Ligand binding to TAAR1 can shift $\beta$-arrestin 2
+recruitment away from D2R and toward TAAR1, producing a biased signalling
+profile distinct from either receptor alone.
+\end{definition}
+
+\subsection{Proposed Agonist Profile}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{|p{3.0cm}|p{4.6cm}|p{5.2cm}|}
+\hline
+\textbf{Parameter} & \textbf{Target} & \textbf{Rationale} \\ \hline
+D2R affinity & Moderate (partial agonist) & Avoid D2 over-suppression and extrapyramidal effects \\ \hline
+D4R affinity & High & Prefrontal executive support \\ \hline
+TAAR1 affinity & High (full agonist) & Bias $\beta$-arrestin toward TAAR1; normalise dopamine signalling \\ \hline
+D3R affinity & Low & Minimise D3-mediated sensitisation \\ \hline
+hERG IC$_{50}$ & $>10\,\mu$M & Cardiac safety margin \\ \hline
+\end{tabular}
+\caption{Target Agonist Profile for the D2/D4--TAAR1 Layer}
+\end{table}
+
+\subsection{Zinc--HIV Neurodevelopment Layer}
+
+HIV-1 Tat protein is released by infected cells and potentiates NMDA
+receptor currents by \textbf{displacing zinc from its inhibitory binding
+site} on the NR1/NR2A receptor. The resulting calcium influx drives
+excitotoxic injury in hippocampal and prefrontal neurons.
+
+\begin{proposition}[Zinc Restoration Hypothesis]
+If extracellular zinc is maintained at or above its endogenous inhibitory
+concentration at the NMDA receptor, Tat-mediated potentiation of NMDA
+currents is attenuated, reducing excitotoxic calcium influx and downstream
+neurocognitive decline.
+\end{proposition}
+
+The zinc layer is therefore \textbf{adjuvant}, not stimulatory: it restores
+an endogenous inhibitory brake rather than adding a new excitatory or
+inhibitory signal.
+
+\subsection{Integrated Neurodevelopment DAG}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=1.0cm and 1.2cm]
+    \node[fednode, minimum width=4.0cm] (hiv)
+        {HIV-1 Infection\\in CNS};
+    \node[leaf] (tat) at (-4.8,1.6) {Tat Protein\\Release};
+    \node[leaf] (da)  at ( 4.8,1.6) {Dopaminergic\\Dysregulation};
+
+    \node[audit] (nmda) at (-4.8,-0.2)
+        {Tat displaces Zn$^{2+}$\\from NR1/NR2A};
+    \node[audit] (d2)   at ( 4.8,-0.2)
+        {D2/D4 Receptor\\Dysfunction};
+
+    \node[branch, minimum width=4.2cm] (excit) at (-4.8,-1.8)
+        {Excitotoxic\\Ca$^{2+}$ Influx};
+    \node[branch, minimum width=4.2cm] (cog) at ( 4.8,-1.8)
+        {Cognitive /\\Executive Decline};
+
+    \node[root, minimum width=6.4cm] (hand) at (0,-3.4)
+        {HIV-Associated Neurocognitive Disorder (HAND)};
+
+    \draw[dag edge] (hiv) -- (tat);
+    \draw[dag edge] (hiv) -- (da);
+    \draw[dag edge] (tat) -- (nmda);
+    \draw[dag edge] (da) -- (d2);
+    \draw[dag edge] (nmda) -- (excit);
+    \draw[dag edge] (d2) -- (cog);
+    \draw[dag edge] (excit) -- (hand);
+    \draw[dag edge] (cog) -- (hand);
+
+    \node[leaf, minimum width=3.6cm] (zn) at (-4.8,-5.0)
+        {Zinc Restoration\\Layer};
+    \node[leaf, minimum width=3.6cm] (ag) at ( 4.8,-5.0)
+        {D2/D4--TAAR1\\Agonist Layer};
+    \draw[dagdash edge] (zn) -- (excit);
+    \draw[dagdash edge] (ag) -- (d2);
+\end{tikzpicture}
+\caption{Integrated neurodevelopment DAG. Two intervention layers (dashed)
+target two distinct pathogenic branches of HAND without direct neural
+stimulation.}
+\end{figure}
+
+\subsection{Interaction with CMYK Subtraction Stimulation}
+
+The three layers are complementary and non-overlapping in mechanism:
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{|p{3.2cm}|p{3.6cm}|p{6.0cm}|}
+\hline
+\textbf{Layer} & \textbf{Mechanism} & \textbf{Interaction} \\ \hline
+CMYK Subtraction Stimulation & Chromatic attenuation of photonic carrier & Modulates local metabolic demand; no current, no genes \\ \hline
+D2/D4--TAAR1 Agonist & Receptor-level dopaminergic modulation & Systemic pharmacological support of the same circuits \\ \hline
+Zinc Restoration & NMDA-receptor inhibitory brake & Reduces excitotoxic load that subtraction stimulation seeks to avoid \\ \hline
+\end{tabular}
+\caption{Complementary Mechanisms of the Three Neurodevelopment Layers}
+\end{table}
+
+\newpage
+
+% ============================================================================
+% PART IX — SYNTHESIS AND IMPLEMENTATION PATHWAY
+% ============================================================================
+\section{Synthesis and Implementation Pathway}
+
+\subsection{Revised Methodology}
+
+The Master is unified by the same five-step pipeline, now applied to the
+revised six-vertical portfolio:
+
+\begin{enumerate}
+    \item Data Acquisition (DTC genotype data, clinical neuroimaging,
+    longitudinal laboratory values, accommodations record).
+    \item Polygenic Risk Scoring (PRSice-2 and LDpred2 against a published
+    ADHD reference).
+    \item Candidate-Gene Analysis (COMT rs4680, DRD2 rs1800497, DAT1
+    10/10 VNTR, DRD4 7R-VNTR, SLC6A4 5-HTTLPR, FKBP5 rs1360780, MAOA, BDNF,
+    MTHFR C677T).
+    \item Cross-Modal Concordance (structural MRI, functional MRI,
+    laboratory values, accommodations record).
+    \item Policy and Legal Translation (HIPAA, GINA, ADA Title II, SSA
+    Listings, Chapter 11, post-quantum stack).
+\end{enumerate}
+
+\subsection{Implementation Pathway (Revised)}
+
+\begin{longtable}{|p{2.8cm}|p{11cm}|}
+\hline
+\textbf{Phase} & \textbf{Actions} \\ \hline
+\endhead
+Short Term (0--6 months) & Final disposition of the \textit{In re McLaughlin} Chapter 11 case; turnover of USEC/Centrus beneficial interest through Computershare. CMYK Subtraction Stimulation design freeze. \\ \hline
+Medium Term (6--24 months) & Filing of the five certiorari petitions; disposition of Baltimore City Circuit Court case No.\ 24-C-26-003970; MORTAR-SSA/2026 pilot under MOU with SSA. D2/D4--TAAR1 agonist lead optimisation. \\ \hline
+Long Term (24--60 months) & Adoption of FIPS 203/204/205 and HARMONI-X / OSI-P across state-federal genomic data partnerships; OHCHR Country Visit; statutory bankruptcy protections for consumer genetic databases. Clinical validation of CMYK Subtraction Stimulation and the zinc--HIV adjuvant layer. \\ \hline
+\end{longtable}
+
+\subsection{Revised Risk Register}
+
+\begin{longtable}{|p{4.0cm}|p{9.8cm}|}
+\hline
+\textbf{Risk / Limitation} & \textbf{Mitigation / Disclosure} \\ \hline
+\endhead
+Single-case design & Analyses refer to a single proband; generalization to a population is not claimed. \\ \hline
+DTC genotype data limitations & Imputation quality, SNP coverage, and 23andMe platform reporting limits acknowledged. \\ \hline
+Cross-sectional laboratory data & Laboratory values are cross-sectional; causal claims about neuroimmune mechanisms are not asserted. \\ \hline
+Self-report / self-research & Dual role of author as data subject disclosed; limitations noted. \\ \hline
+Engineering maturity & Engineering artifacts labeled [ESTABLISHED], [ENGINEERING], or [SPECULATIVE] in source text. \\ \hline
+CMYK Subtraction Stimulation & Novel paradigm; [ENGINEERING] at present, with clinical validation planned. No claim of demonstrated efficacy. \\ \hline
+D2/D4--TAAR1 agonist & [ENGINEERING]; preclinical rationale only; no dosing or human-use claim. \\ \hline
+Zinc--HIV adjuvant & [ESTABLISHED] mechanism (Tat/Zn/NMDA); [ENGINEERING] as a clinical adjuvant protocol. \\ \hline
+Pro se status & Chapter 11 filing and SCOTUS petitions filed pro se; the Master documents procedural access barriers. \\ \hline
+\end{longtable}
+
+\newpage
+
+% ============================================================================
+% PART X — NOTARY PUBLIC & INSTITUTIONAL SIGNOFF
+% ============================================================================
+\section{Notary Public \& Institutional Signoff}
+
+\textbf{State of Maryland, City/County of Baltimore, to wit:}
+
+\vspace{12pt}
+On this \_\_\_\_\_\_\_\_\_\_ day of \_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_, 2026,
+before me, the undersigned officer, personally appeared
+\textbf{Caustin Lee McLaughlin}, known to me (or satisfactorily proven) to
+be the person whose name is subscribed to the within instrument, and
+acknowledged that they executed the same for the purposes therein
+contained.
+
+\vspace{32pt}
+\begin{tabular}{p{0.45\textwidth}p{0.45\textwidth}}
+\textbf{Grantor / Managing Trustee Signature} & \textbf{Trustee Signature} \\[8pt]
+\rule{6cm}{0.4pt} & \rule{6cm}{0.4pt} \\[4pt]
+Date: \rule{3cm}{0.4pt} & Date: \rule{3cm}{0.4pt} \\
+\end{tabular}
+
+\vspace{36pt}
+\begin{tabular}{p{0.55\textwidth}p{0.35\textwidth}}
+\textbf{Notary Public Signature} & \textbf{[SEAL]} \\[8pt]
+\rule{7cm}{0.4pt} & \\[4pt]
+My Commission Expires: \rule{3.5cm}{0.4pt} & \\[4pt]
+Printed Name: \rule{5cm}{0.4pt} & \\
+\end{tabular}
+
+\newpage
+
+% ============================================================================
+% APPENDICES
+% ============================================================================
+\appendix
+
+\section{Revision Log}
+
+\begin{longtable}{|p{1.2cm}|p{6.0cm}|p{6.8cm}|}
+\hline
+\textbf{Rev.} & \textbf{Change} & \textbf{Rationale} \\ \hline
+\endhead
+R-01 & Removed all solar-energy references from USEC restructuring, DYREO, and project portfolio & Client instruction: remove solar \\ \hline
+R-02 & Removed QGR (Quantum Genomic Reactor / NATO-UN Bonds) project & Client instruction: remove QGR \\ \hline
+R-03 & Expanded Nano-Swarm NeuroTech with CMYK Subtraction Stimulation & Client instruction: develop non-genetic, non-direct-stimulation approach \\ \hline
+R-04 & Added D2/D4--TAAR1 agonist layer & Client instruction: D2/D4--TAAR1 \\ \hline
+R-05 & Added zinc--HIV neurodevelopment layer & Client instruction: zinc--HIV development \\ \hline
+\end{longtable}
+
+\section{Acronyms and Glossary}
+
+\begin{longtable}{|p{2.0cm}|p{12.0cm}|}
+\hline
+\textbf{Acronym} & \textbf{Definition} \\ \hline
+\endhead
+ACATS & Automated Customer Account Transfer Service \\ \hline
+ADI & Area Deprivation Index \\ \hline
+APA & Administrative Procedure Act \\ \hline
+CID & Content Identifier \\ \hline
+CMYK & Cyan, Magenta, Yellow, Key (black) --- subtractive colour model \\ \hline
+CUSIP & Committee on Uniform Security Identification Procedures \\ \hline
+DAG & Directed Acyclic Graph \\ \hline
+D2R / D4R & Dopamine D2 / D4 receptors \\ \hline
+DTC & Depository Trust Company \\ \hline
+DYREO & Dynamic Real Estate \& Energy Optimization \\ \hline
+FIPS 203/204/205 & NIST post-quantum cryptographic standards \\ \hline
+FRE & Federal Rules of Evidence \\ \hline
+HAND & HIV-Associated Neurocognitive Disorder \\ \hline
+LSH & Locality-Sensitive Hashing \\ \hline
+MORTAR & Mortality-Optimized Risk-Triage with Adaptive Rescheduling \\ \hline
+NMDA & N-methyl-D-aspartate receptor \\ \hline
+OSI-P & OpenSSA Integrity Pipeline \\ \hline
+PRS & Polygenic Risk Score \\ \hline
+TAAR1 & Trace Amine-Associated Receptor 1 \\ \hline
+Tat & Transactivator of Transcription (HIV-1 protein) \\ \hline
+TIPS & Treasury Inflation-Protected Securities \\ \hline
+UDTA & Uniform Directed Trust Act \\ \hline
+USEC & United States Enrichment Corporation \\ \hline
+\end{longtable}
+
+\section{Verification}
+
+I, CAUSTIN LEE McLAUGHLIN, declare under penalty of perjury pursuant to
+28 U.S.C. §1746 that:
+
+\begin{enumerate}
+    \item I am the author and data subject of the materials reproduced in
+    this Master Filing;
+    \item I have read the foregoing Master Filing and know its contents;
+    \item The factual allegations and technical propositions are true and
+    correct to the best of my knowledge, information, and belief;
+    \item The scientific, technical, and legal authorities cited are
+    accurately represented to the extent cited as propositions;
+    \item I am proceeding \textit{pro se} due to documented inability to
+    secure retained counsel.
+\end{enumerate}
+
+\vspace{18pt}
+\noindent Executed on this \_\_\_ day of \_\_\_\_\_\_\_\_\_\_\_\_, 2026.
+
+\vspace{24pt}
+\noindent\rule{3.0in}{0.4pt}\\
+CAUSTIN LEE MCLAUGHLIN\\
+\textit{Pro Se}\\
+Baltimore, Maryland
+
+\vspace{24pt}
+\begin{center}
+\textbf{END OF REVISED MASTER FILING}
+\end{center}
+
+\end{document}

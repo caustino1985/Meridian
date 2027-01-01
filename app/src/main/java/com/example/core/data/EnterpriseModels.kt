@@ -93,7 +93,10 @@ enum class AuditAction(val label: String) {
   ORDER_TICKET_REJECTED("Order Ticket Rejected"),
   ORDER_TICKET_ROUTED("Order Routed Externally"),
   VENUE_CONFIGURED("Venue Gateway Updated"),
-  HOUSING_PLAN_UPDATED("Housing Plan Updated");
+  HOUSING_PLAN_UPDATED("Housing Plan Updated"),
+  PROTOCOL_BLOCK_SEALED("Protocol Vault Block Sealed"),
+  PROTOCOL_ENVELOPE_TRANSLATED("Protocol Envelope Translated"),
+  CUSIP_VERIFIED("CUSIP Mod-10 Verified");
 
   companion object {
     fun fromWire(raw: String?): AuditAction =

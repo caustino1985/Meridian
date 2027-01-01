@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UK Parliament Houses &amp; Seats Contact Hub — Static AJAX App</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --bg-deep: #060e1a;
+      --bg-panel: rgba(12, 23, 41, 0.78);
+      --border-gold: rgba(200, 164, 94, 0.28);
+      --royal-gold: #c8a45e;
+      --commons-green: #10b981;
+      --lords-red: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(circle at 15% 15%, #0e2038 0%, #060e1a 55%, #040911 100%);
+      color: #e2e8f0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+    #bgCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.55;
+    }
+    .app-shell { position: relative; z-index: 1; }
+    .glass {
+      background: var(--bg-panel);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+    .glass-gold {
+      background: linear-gradient(135deg, rgba(16, 30, 52, 0.9), rgba(10, 20, 36, 0.85));
+      border: 1px solid var(--border-gold);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(200, 164, 94, 0.25);
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+      70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+    @keyframes shimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .anim-enter { animation: fadeSlideUp 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .anim-float { animation: floatSlow 4.8s ease-in-out infinite; }
+    .pulse-live { animation: pulseRing 2s infinite; }
+    .shimmer-bar {
+      background: linear-gradient(90deg, #10b981 0%, #c8a45e 50%, #10b981 100%);
+      background-size: 200% 100%;
+      animation: shimmer 2.2s linear infinite;
+    }
+    .tab-btn {
+      transition: all 0.22s ease;
+      position: relative;
+    }
+    .tab-btn.active {
+      background: rgba(200, 164, 94, 0.16);
+      color: #f8fafc;
+      border-color: rgba(200, 164, 94, 0.55);
+    }
+    .tab-btn.active::after {
+      content: '';
+      position: absolute;
+      bottom: -1px;
+      left: 14%;
+      right: 14%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #c8a45e, transparent);
+    }
+    .row-hover { transition: background-color 0.18s ease, transform 0.18s ease; }
+    .row-hover:hover { background-color: rgba(200, 164, 94, 0.08); }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+    .modal-backdrop {
+      background: rgba(2, 6, 14, 0.78);
+      backdrop-filter: blur(6px);
+    }
+    .custom-scroll::-webkit-scrollbar { height: 8px; width: 8px; }
+    .custom-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); border-radius: 8px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(200, 164, 94, 0.35); border-radius: 8px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: rgba(200, 164, 94, 0.6); }
+    #seatTooltip {
+      position: fixed;
+      pointer-events: none;
+      z-index: 60;
+      transform: translate(-50%, -115%);
+      transition: opacity 0.12s ease;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="bgCanvas" aria-hidden="true"></canvas>
+
+  <div class="app-shell max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5">
+    <!-- HEADER -->
+    <header class="glass-gold rounded-2xl p-4 sm:p-6 anim-enter">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="space-y-1.5">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="badge bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 pulse-live"></span>
+              HTML5 + Live AJAX
+            </span>
+            <span class="badge bg-amber-500/15 text-amber-300 border border-amber-500/35">
+              Hugging Face Spaces Ready
+            </span>
+            <span class="badge bg-sky-500/15 text-sky-300 border border-sky-500/35" id="syncBadge">
+              Verified Baseline Loaded
+            </span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+            UK Parliament Houses &amp; Seats <span class="text-[#c8a45e]">Contact Hub</span>
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-300 max-w-3xl">
+            Interactive static directory covering the House of Commons (650 seats), House of Lords, Select Committees, Devolved Legislatures, Press Offices, and UK Political Parties — with live <code class="text-amber-300 bg-slate-900/70 px-1.5 py-0.5 rounded">members-api.parliament.uk</code> AJAX sync, auto-summary corrections, press-BCC builder, Workspace dossier links, and MD/TXT/CSV/XLS exports.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button id="btnSyncCommons" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 transition shadow-lg shadow-emerald-900/40">
+            <i data-lucide="download-cloud" class="w-4 h-4"></i> Sync Commons (650)
+          </button>
+          <button id="btnSyncLords" class="px-3.5 py-2 rounded-xl bg-red-700 hover:bg-red-600 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 transition shadow-lg shadow-red-900/40">
+            <i data-lucide="crown" class="w-4 h-4"></i> Sync Lords
+          </button>
+          <button id="btnPauseSync" class="hidden px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="pause" class="w-4 h-4"></i> Pause
+          </button>
+          <button id="btnStopSync" class="hidden px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="square" class="w-4 h-4"></i> Stop
+          </button>
+          <button id="btnHfModal" class="px-3 py-2 rounded-xl glass hover:border-amber-400/50 text-amber-200 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="rocket" class="w-4 h-4"></i> HF Spaces
+          </button>
+        </div>
+      </div>
+
+      <!-- AJAX PROGRESS BAR -->
+      <div id="syncProgressWrap" class="hidden mt-4 pt-3 border-t border-slate-700/60">
+        <div class="flex items-center justify-between text-xs text-slate-300 mb-1.5">
+          <span id="syncStatusText">Connecting to UK Parliament Members API...</span>
+          <span id="syncPctText" class="font-mono text-amber-300">0%</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-900/80 rounded-full overflow-hidden border border-slate-700/50">
+          <div id="syncProgressBar" class="h-full shimmer-bar transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <div class="mt-2 flex items-center gap-3 text-[11px] text-slate-400 flex-wrap">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" id="chkFetchDetails" class="rounded bg-slate-800 border-slate-600 text-emerald-500" checked />
+            Enrich emails/phones/addresses via <code class="text-slate-300">/Contact</code> endpoint (slower, thorough)
+          </label>
+          <span id="syncErrorNote" class="text-amber-300"></span>
+        </div>
+      </div>
+    </header>
+
+    <!-- KPI CARDS -->
+    <section class="grid grid-cols-2 lg:grid-cols-5 gap-3 anim-enter" style="animation-delay:0.06s">
+      <div class="glass rounded-2xl p-4">
+        <div class="flex items-center justify-between text-slate-400 text-xs">
+          <span>Total Contacts</span>
+          <i data-lucide="users" class="w-4 h-4 text-amber-400"></i>
+        </div>
+        <div id="kpiTotal" class="text-2xl font-bold text-white mt-1">0</div>
+        <div id="kpiFilteredNote" class="text-[11px] text-slate-400 mt-0.5">0 shown</div>
+      </div>
+      <div class="glass rounded-2xl p-4">
+        <div class="flex items-center justify-between text-slate-400 text-xs">
+          <span>Verified Emails</span>
+          <i data-lucide="mail-check" class="w-4 h-4 text-emerald-400"></i>
+        </div>
+        <div id="kpiEmails" class="text-2xl font-bold text-emerald-300 mt-1">0</div>
+        <div id="kpiEmailPct" class="text-[11px] text-slate-400 mt-0.5">0% coverage</div>
+      </div>
+      <div class="glass rounded-2xl p-4">
+        <div class="flex items-center justify-between text-slate-400 text-xs">
+          <span>Phone / Text Relay</span>
+          <i data-lucide="phone" class="w-4 h-4 text-sky-400"></i>
+        </div>
+        <div id="kpiPhones" class="text-2xl font-bold text-sky-300 mt-1">0</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">Direct &amp; switchboard</div>
+      </div>
+      <div class="glass rounded-2xl p-4">
+        <div class="flex items-center justify-between text-slate-400 text-xs">
+          <span>Fax Numbers</span>
+          <i data-lucide="printer" class="w-4 h-4 text-purple-400"></i>
+        </div>
+        <div id="kpiFax" class="text-2xl font-bold text-purple-300 mt-1">0</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">Legacy/official fax</div>
+      </div>
+      <div class="glass rounded-2xl p-4 col-span-2 lg:col-span-1">
+        <div class="flex items-center justify-between text-slate-400 text-xs">
+          <span>BCC Selected</span>
+          <i data-lucide="send" class="w-4 h-4 text-amber-400"></i>
+        </div>
+        <div id="kpiSelected" class="text-2xl font-bold text-amber-300 mt-1">0</div>
+        <div id="kpiIssues" class="text-[11px] text-rose-300 mt-0.5">0 issues flagged</div>
+      </div>
+    </section>
+
+    <!-- NAVIGATION TABS + EXPORT BAR -->
+    <nav class="glass rounded-2xl p-2 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2 anim-enter" style="animation-delay:0.1s">
+      <div class="flex items-center gap-1.5 overflow-x-auto custom-scroll pb-1 xl:pb-0">
+        <button data-tab="directory" class="tab-btn active px-3.5 py-2 rounded-xl border border-transparent text-xs sm:text-sm font-semibold text-slate-300 hover:text-white flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="table-2" class="w-4 h-4"></i> Directory &amp; Seats
+        </button>
+        <button data-tab="chamber" class="tab-btn px-3.5 py-2 rounded-xl border border-transparent text-xs sm:text-sm font-semibold text-slate-300 hover:text-white flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="landmark" class="w-4 h-4"></i> 650-Seat Chamber Canvas
+        </button>
+        <button data-tab="summary" class="tab-btn px-3.5 py-2 rounded-xl border border-transparent text-xs sm:text-sm font-semibold text-slate-300 hover:text-white flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="sparkles" class="w-4 h-4"></i> Auto-Summary &amp; Corrections
+        </button>
+        <button data-tab="bcc" class="tab-btn px-3.5 py-2 rounded-xl border border-transparent text-xs sm:text-sm font-semibold text-slate-300 hover:text-white flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="mail-plus" class="w-4 h-4"></i> Press-BCC &amp; Dossier
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="text-[11px] text-slate-400 uppercase tracking-wider px-1 hidden sm:inline">Export:</span>
+        <button id="btnExportMD" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-xs font-semibold text-slate-200 flex items-center gap-1 transition">.MD</button>
+        <button id="btnExportTXT" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-xs font-semibold text-slate-200 flex items-center gap-1 transition">.TXT</button>
+        <button id="btnExportCSV" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-xs font-semibold text-emerald-300 flex items-center gap-1 transition">.CSV</button>
+        <button id="btnExportXLS" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-xs font-semibold text-amber-300 flex items-center gap-1 transition">.XLS</button>
+        <button id="btnCopyBCCQuick" class="px-3 py-1.5 rounded-lg bg-amber-600/90 hover:bg-amber-500 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+          <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy BCC
+        </button>
+      </div>
+    </nav>
+
+    <!-- TAB 1: DIRECTORY & SEATS -->
+    <section id="tab-directory" class="tab-panel space-y-4">
+      <div class="glass rounded-2xl p-4 space-y-3">
+        <!-- SEARCH + POSTCODE LOOKUP -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
+          <div class="lg:col-span-5 relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="searchInput" type="text" placeholder="Filter by name, seat/constituency, party, email, fax, postcode..." class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-900/80 border border-slate-700 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-amber-400" />
+          </div>
+          <div class="lg:col-span-3 flex gap-1.5">
+            <input id="postcodeInput" type="text" placeholder="Live MP lookup (e.g. SW1A 0AA)" class="w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-700 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-emerald-400" />
+            <button id="btnPostcodeLookup" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold whitespace-nowrap transition">Find</button>
+          </div>
+          <div class="lg:col-span-2">
+            <select id="sortSelect" class="w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-700 text-sm text-slate-200 focus:outline-none focus:border-amber-400">
+              <option value="name">Sort: Name A–Z</option>
+              <option value="house">Sort: House / Category</option>
+              <option value="party">Sort: Party</option>
+              <option value="seat">Sort: Seat / Constituency</option>
+              <option value="email">Sort: Has Email First</option>
+            </select>
+          </div>
+          <div class="lg:col-span-2 flex gap-1.5">
+            <button id="btnAddContact" class="flex-1 px-2.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center justify-center gap-1 transition">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add
+            </button>
+            <button id="btnBulkImport" class="flex-1 px-2.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs font-semibold flex items-center justify-center gap-1 transition">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i> Import
+            </button>
+          </div>
+        </div>
+
+        <!-- FILTER PILLS -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div id="houseFilterPills" class="flex flex-wrap gap-1.5"></div>
+          <div class="flex flex-wrap items-center gap-3 text-xs text-slate-300">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input type="checkbox" id="chkHasEmail" class="rounded bg-slate-800 border-slate-600 text-emerald-500" /> Has Email
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input type="checkbox" id="chkHasFax" class="rounded bg-slate-800 border-slate-600 text-purple-500" /> Has Fax
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input type="checkbox" id="chkPressOnly" class="rounded bg-slate-800 border-slate-600 text-amber-500" /> Press / Media Only
+            </label>
+            <button id="btnSelectFiltered" class="px-2.5 py-1 rounded-lg bg-amber-600/20 hover:bg-amber-600/35 border border-amber-500/40 text-amber-200 font-semibold transition">Select All Shown</button>
+            <button id="btnClearSelection" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 font-semibold transition">Clear Sel</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- POSTCODE RESULT BANNER -->
+      <div id="postcodeBanner" class="hidden glass-gold rounded-2xl p-3.5 flex items-center justify-between gap-3 flex-wrap"></div>
+
+      <!-- TABLE -->
+      <div class="glass rounded-2xl overflow-hidden">
+        <div class="overflow-x-auto custom-scroll max-h-[540px]">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead class="sticky top-0 z-10 bg-slate-900/95 border-b border-slate-700 text-slate-300 uppercase text-[11px] tracking-wider">
+              <tr>
+                <th class="p-3 w-10"><input type="checkbox" id="chkHeaderSelect" class="rounded bg-slate-800 border-slate-600" /></th>
+                <th class="p-3">Name / Office</th>
+                <th class="p-3">House / Category</th>
+                <th class="p-3">Seat / Party</th>
+                <th class="p-3">Email</th>
+                <th class="p-3">Phone / Fax</th>
+                <th class="p-3">Address / Postcode</th>
+                <th class="p-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="directoryBody" class="divide-y divide-slate-800/80"></tbody>
+          </table>
+        </div>
+        <div class="px-4 py-2.5 bg-slate-900/60 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400 flex-wrap gap-2">
+          <span id="tableFooterInfo">Showing 0 contacts</span>
+          <div class="flex items-center gap-2">
+            <button id="btnPrevPage" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-40">Prev</button>
+            <span id="pageLabel" class="font-mono text-slate-300">1 / 1</span>
+            <button id="btnNextPage" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-40">Next</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: 650-SEAT CHAMBER CANVAS -->
+    <section id="tab-chamber" class="tab-panel hidden space-y-4">
+      <div class="glass-gold rounded-2xl p-4 sm:p-6 space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+              <i data-lucide="landmark" class="w-5 h-5 text-[#c8a45e]"></i>
+              House of Commons 650-Seat Interactive Chamber Map
+            </h2>
+            <p class="text-xs text-slate-300">
+              Live animated HTML5 Canvas visualization of all 650 Commons seats plus House of Lords &amp; institutional offices. Click any loaded seat node to inspect or copy its contact details. Hover to preview.
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btnPulseWave" class="px-3 py-1.5 rounded-lg bg-amber-600/25 hover:bg-amber-600/40 border border-amber-500/40 text-amber-200 text-xs font-semibold flex items-center gap-1.5 transition">
+              <i data-lucide="waves" class="w-3.5 h-3.5"></i> Trigger Wave
+            </button>
+            <select id="chamberColorMode" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-200">
+              <option value="party">Color: Party</option>
+              <option value="email">Color: Email Availability</option>
+              <option value="selected">Color: BCC Selected</option>
+            </select>
+          </div>
+        </div>
+        <div class="relative w-full h-[380px] sm:h-[440px] rounded-xl overflow-hidden bg-slate-950/70 border border-slate-800">
+          <canvas id="chamberCanvas" class="w-full h-full block"></canvas>
+        </div>
+        <div id="chamberLegend" class="flex flex-wrap gap-3 text-xs text-slate-300"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: AUTO-SUMMARY & CORRECTIONS -->
+    <section id="tab-summary" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-7 glass rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+              <i data-lucide="sparkles" class="w-5 h-5 text-amber-400"></i>
+              Live Auto-Summary Report
+            </h2>
+            <button id="btnCopySummary" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy Markdown
+            </button>
+          </div>
+          <pre id="autoSummaryText" class="p-4 rounded-xl bg-slate-950/80 border border-slate-800 text-xs text-slate-200 whitespace-pre-wrap font-mono max-h-72 overflow-y-auto custom-scroll"></pre>
+
+          <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800">
+            <button id="btnRunCorrections" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition">
+              <i data-lucide="wand-2" class="w-4 h-4"></i> Run Auto-Corrections
+            </button>
+            <button id="btnUndoCorrections" class="px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition disabled:opacity-40">
+              <i data-lucide="undo-2" class="w-4 h-4"></i> Undo Last
+            </button>
+            <button id="btnResetBaseline" class="px-3.5 py-2 rounded-xl bg-rose-900/60 hover:bg-rose-800/70 border border-rose-700/50 text-rose-200 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Reset Baseline
+            </button>
+          </div>
+
+          <div class="space-y-1.5">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Audit &amp; Correction Log</h3>
+            <div id="correctionLog" class="p-3 rounded-xl bg-slate-950/70 border border-slate-800 text-xs text-slate-300 space-y-1 max-h-40 overflow-y-auto custom-scroll"></div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 glass rounded-2xl p-5 space-y-3">
+          <h2 class="text-lg font-bold text-white flex items-center gap-2">
+            <i data-lucide="pie-chart" class="w-5 h-5 text-emerald-400"></i>
+            Directory Breakdown
+          </h2>
+          <div class="relative h-64">
+            <canvas id="breakdownChart"></canvas>
+          </div>
+          <div id="validationFlags" class="space-y-2 pt-2 border-t border-slate-800 text-xs"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: PRESS-BCC & WORKSPACE DOSSIER -->
+    <section id="tab-bcc" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-7 glass-gold rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+              <i data-lucide="mail-plus" class="w-5 h-5 text-amber-400"></i>
+              Press-BCC Email Composer
+            </h2>
+            <div class="flex items-center gap-2">
+              <button id="btnSelectPressBcc" class="px-2.5 py-1 rounded-lg bg-amber-600/25 hover:bg-amber-600/40 border border-amber-500/40 text-amber-200 text-xs font-semibold">Auto-Select Press/Offices</button>
+              <button id="btnChunkCopy" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold">Copy Next 50 BCC</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="text-[11px] uppercase tracking-wider text-slate-400">Subject Line</label>
+              <input id="bccSubject" type="text" value="Document Submission & Parliamentary Distribution: MCL-MASTER-2026-002 (McLaughlin Consolidated Record)" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-900/85 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-400" />
+            </div>
+            <div>
+              <label class="text-[11px] uppercase tracking-wider text-slate-400">Primary To (optional)</label>
+              <input id="bccTo" type="text" value="hcenquiries@parliament.uk" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-900/85 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-400" />
+            </div>
+          </div>
+
+          <div>
+            <label class="text-[11px] uppercase tracking-wider text-slate-400 flex justify-between">
+              <span>BCC Recipients (<span id="bccCountLabel">0</span> valid emails)</span>
+              <span id="chunkInfo" class="text-amber-300 font-mono"></span>
+            </label>
+            <textarea id="bccListArea" rows="3" readonly class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950/85 border border-slate-800 text-xs font-mono text-emerald-300 custom-scroll"></textarea>
+          </div>
+
+          <div>
+            <label class="text-[11px] uppercase tracking-wider text-slate-400">Plain-Text Message Body (Press-BCC Safe)</label>
+            <textarea id="bccBody" rows="7" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-900/85 border border-slate-700 text-xs text-slate-100 custom-scroll"></textarea>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button id="btnAppendDossier" class="px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+              <i data-lucide="paperclip" class="w-3.5 h-3.5"></i> Insert Checked Dossier Links
+            </button>
+            <button id="btnLaunchMailto" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+              <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Launch Email Client (BCC)
+            </button>
+            <button id="btnCopyFullDraft" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy Full Draft
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-400">
+            Privacy guard: No personal SSN, DOB, or medical diagnoses are embedded in this template. Use secure official portals for formal Select Committee written evidence (Word/editable format, &lt;25 MB).
+          </p>
+        </div>
+
+        <div class="lg:col-span-5 glass rounded-2xl p-5 space-y-3">
+          <div>
+            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+              <i data-lucide="folder-git-2" class="w-5 h-5 text-sky-400"></i>
+              Related Workspace Dossier
+            </h2>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Verified Google Docs, Google Drive files, and Gemini Notebooks ready to reference or attach (size notes shown for Gmail 25 MB limit).
+            </p>
+          </div>
+          <div id="dossierList" class="space-y-2 max-h-[420px] overflow-y-auto custom-scroll pr-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="text-center text-[11px] text-slate-500 py-3">
+      UK Parliament Contact Hub • Powered by official public <code class="text-slate-400">members-api.parliament.uk</code> (Open Parliament Licence) • Static HTML5 App — Zero Backend Required
+    </footer>
+  </div>
+
+  <!-- TOOLTIP FOR CHAMBER CANVAS -->
+  <div id="seatTooltip" class="hidden glass-gold rounded-xl px-3 py-2 text-xs text-white max-w-xs shadow-2xl"></div>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold shadow-2xl flex items-center gap-2 anim-enter"></div>
+
+  <!-- EDIT / ADD MODAL -->
+  <div id="editModal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="glass-gold rounded-2xl max-w-lg w-full p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 id="editModalTitle" class="text-base font-bold text-white">Edit Contact</h3>
+        <button data-close="editModal" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+        <div class="sm:col-span-2">
+          <label class="text-slate-400">Name / Office</label>
+          <input id="fName" class="w-full mt-1 px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white" />
+        </div>
+        <div>
+          <label class="text-slate-400">House / Category</label>
+          <select id="fHouse" class="w-full mt-1 px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white">
+            <option>House of Commons</option>
+            <option>House of Lords</option>
+            <option>Select Committee</option>
+            <option>Devolved Legislature</option>
+            <option>Political Party HQ</option>
+            <option>Press / Media</option>
+            <option>Custom</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-slate-400">Party</label>
+          <input id="fParty" class="w-full mt-1 px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="text-slate-400">Seat / Constituency / Role</label>
+          <input id="fSeat" class="w-full mt-1 px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white" />
+        </div>
+        <div>
+          <label class="text-slate-400">Email</label>
+          <input id="fEmail" class="w-full mt-1 px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white" />
+        </div>
+        <div>
+          <label class="text-slate-400">Phone</label>
+          <input id="fPhone" class="w-full mt-1 px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white" />
+        </div>
+        <div>
+          <label class="text-slate-400">Fax</label>
+          <input id="fFax" class="w-full mt-1 px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white" />
+        </div>
+        <div>
+          <label class="text-slate-400">Website / URL</label>
+          <input id="fUrl" class="w-full mt-1 px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="text-slate-400">Address / Postcode</label>
+          <input id="fAddress" class="w-full mt-1 px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white" />
+        </div>
+        <div class="sm:col-span-2 flex items-center gap-2">
+          <input type="checkbox" id="fPress" class="rounded bg-slate-800 border-slate-600" />
+          <label for="fPress" class="text-slate-300">Mark as Press / Media / Public Distribution Office</label>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button data-close="editModal" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200">Cancel</button>
+        <button id="btnSaveContact" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white">Save Contact</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BULK IMPORT MODAL -->
+  <div id="importModal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="glass-gold rounded-2xl max-w-lg w-full p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">Bulk Import Contacts (Emails / CSV)</h3>
+        <button data-close="importModal" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p class="text-xs text-slate-300">Paste a comma/newline list of email addresses OR CSV rows (<code class="text-amber-300">Name,House,Party,Seat,Email,Phone,Fax,Address</code>).</p>
+      <textarea id="importText" rows="7" placeholder="name@parliament.uk&#10;Jane Doe MP,House of Commons,Labour,Example Seat,jane.doe.mp@parliament.uk,020 7219 0000,,SW1A 0AA" class="w-full p-3 rounded-xl bg-slate-950 border border-slate-700 text-xs font-mono text-white"></textarea>
+      <div class="flex justify-end gap-2">
+        <button data-close="importModal" class="px-3.5 py-2 rounded-lg bg-slate-800 text-xs text-slate-200">Cancel</button>
+        <button id="btnConfirmImport" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white">Import Rows</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HUGGING FACE SPACES MODAL -->
+  <div id="hfModal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="glass-gold rounded-2xl max-w-xl w-full p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white flex items-center gap-2"><i data-lucide="rocket" class="w-4 h-4 text-amber-400"></i> Deploy to Hugging Face Spaces (Static SDK)</h3>
+        <button data-close="hfModal" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p class="text-xs text-slate-300">This app is 100% static HTML5/AJAX. To host it on Hugging Face Spaces, create a new Space with <b>Static</b> SDK, upload this file renamed to <code class="text-emerald-300">index.html</code>, and add this <code class="text-amber-300">README.md</code>:</p>
+      <pre id="hfReadmeCode" class="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-emerald-300 overflow-x-auto">---
+title: UK Parliament Contact Hub
+emoji: 🏛️
+colorFrom: blue
+colorTo: green
+sdk: static
+pinned: false
+---
+
+Static HTML5/AJAX directory of UK Parliament Houses, 650 Commons seats, House of Lords, Select Committees, and Devolved Legislatures using the official public `members-api.parliament.uk` API.</pre>
+      <div class="flex justify-end gap-2">
+        <button id="btnCopyHfReadme" class="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-xs font-semibold text-white">Copy README.md</button>
+        <button data-close="hfModal" class="px-3.5 py-2 rounded-lg bg-slate-800 text-xs text-slate-200">Close</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'uk_parliament_hub_v1';
+  const PAGE_SIZE = 25;
+
+  const PARTY_COLORS = {
+    'Labour': '#e11d48',
+    'Labour (Co-op)': '#be123c',
+    'Conservative': '#2563eb',
+    'Liberal Democrat': '#f59e0b',
+    'Scottish National Party': '#eab308',
+    'SNP': '#eab308',
+    'Reform UK': '#06b6d4',
+    'Green Party': '#16a34a',
+    'Plaid Cymru': '#10b981',
+    'Democratic Unionist Party': '#c2410c',
+    'DUP': '#c2410c',
+    'Sinn Féin': '#15803d',
+    'SDLP': '#059669',
+    'UUP': '#3b82f6',
+    'Alliance': '#facc15',
+    'Crossbench': '#94a3b8',
+    'Bishops': '#a855f7',
+    'Independent': '#64748b',
+    'Institutional': '#c8a45e'
+  };
+
+  // Verified baseline dataset strictly from official retrieved outputs
+  const BASELINE_CONTACTS = [
+    { id: 'uk-hc-enq', name: 'House of Commons Enquiry Service', house: 'House of Commons', party: 'Institutional', seat: 'Official Public Enquiries (SW1A 0AA)', email: 'hcenquiries@parliament.uk', phone: '020 7219 4272', fax: '020 7219 5839', address: 'House of Commons, London SW1A 0AA', url: 'https://www.parliament.uk/mps-lords-and-offices/offices/commons/house-of-commons-enquiries-service/contact-us/', press: false, source: 'Verified' },
+    { id: 'uk-hc-info', name: 'House of Commons Information Office (Legacy)', house: 'House of Commons', party: 'Institutional', seat: 'Information Office / Fax Desk', email: 'hcinfo@parliament.uk', phone: '020 7219 4272', fax: '020 7219 5839', address: 'House of Commons, London SW1A 2TT', url: 'https://www.parliament.uk/', press: false, source: 'Verified' },
+    { id: 'uk-hc-press', name: 'House of Commons Media Relations / Press Office', house: 'Press / Media', party: 'Institutional', seat: 'Chamber & Corporate Press Desk', email: 'commonspressoffice@parliament.uk', phone: '+44 207 219 0969', fax: '', address: 'House of Commons, London SW1A 0AA', url: 'https://www.parliament.uk/mps-lords-and-offices/offices/commons/media-relations-group/', press: true, source: 'Verified' },
+    { id: 'uk-hc-lib-papers', name: 'House of Commons Library (Briefing Papers)', house: 'House of Commons', party: 'Institutional', seat: 'Factual Updates to Briefings', email: 'papers@parliament.uk', phone: '', fax: '', address: 'House of Commons Library, London SW1A 0AA', url: 'https://www.parliament.uk/get-involved/research-impact-at-the-uk-parliament/staying-informed-on-opportunities/get-in-contact-with-parliament/', press: false, source: 'Verified' },
+    { id: 'uk-hc-lib-keu', name: 'House of Commons Library (Knowledge Exchange Unit)', house: 'House of Commons', party: 'Institutional', seat: 'Researcher & Expert Introductions', email: 'keu@parliament.uk', phone: '', fax: '', address: 'House of Commons Library, London SW1A 0AA', url: 'https://www.parliament.uk/get-involved/research-impact-at-the-uk-parliament/staying-informed-on-opportunities/get-in-contact-with-parliament/', press: false, source: 'Verified' },
+    { id: 'uk-sc-home', name: 'Home Affairs Select Committee', house: 'Select Committee', party: 'Institutional', seat: 'Departmental Scrutiny (Home Office)', email: 'homeaffcom@parliament.uk', phone: '020 7219 3276', fax: '', address: 'House of Commons, 7 Millbank, London SW1P 3JA', url: 'https://www.parliament.uk/about/how/committees/select/', press: false, source: 'Verified' },
+    { id: 'uk-hl-enq', name: 'House of Lords Enquiry Service', house: 'House of Lords', party: 'Institutional', seat: 'Official Public Enquiries (Text Relay: 18001 7219 3107)', email: 'hlinfo@parliament.uk', phone: '0800 223 0855 / 020 7219 3107', fax: '020 7219 0620', address: 'House of Lords, London SW1A 2TT', url: 'https://www.parliament.uk/site-information/contact-us/house-of-lords-enquiry-service/', press: false, source: 'Verified' },
+    { id: 'uk-hl-member', name: 'House of Lords Member Contact Forwarding', house: 'House of Lords', party: 'Institutional', seat: 'Public Routing to Sitting Peers', email: 'contactholmember@parliament.uk', phone: '020 7219 3107', fax: '', address: 'House of Lords, London SW1A 0AA', url: 'https://www.parliament.uk/about/mps-and-lords/principal/', press: false, source: 'Verified' },
+    { id: 'uk-hl-press', name: 'House of Lords Press Office', house: 'Press / Media', party: 'Institutional', seat: 'Lords & Committees Press Desk', email: 'lordspressoffice@parliament.uk', phone: '020 7219 8550', fax: '', address: 'House of Lords, London SW1A 0AA', url: 'https://www.parliament.uk/business/lords/media-centre/', press: true, source: 'Verified' },
+    { id: 'uk-hl-lib', name: 'House of Lords Library', house: 'House of Lords', party: 'Institutional', seat: 'Upper Chamber Research Service', email: 'hllibrary@parliament.uk', phone: '', fax: '', address: 'House of Lords, London SW1A 0AA', url: 'https://www.parliament.uk/get-involved/research-impact-at-the-uk-parliament/staying-informed-on-opportunities/get-in-contact-with-parliament/', press: false, source: 'Verified' },
+    { id: 'uk-hl-jha', name: 'House of Lords Justice & Home Affairs Committee', house: 'Select Committee', party: 'Institutional', seat: 'Lords Scrutiny Committee', email: 'HLJusticeHomeAffairs@parliament.uk', phone: '', fax: '', address: 'House of Lords, London SW1A 0AA', url: 'https://committees.parliament.uk/', press: false, source: 'Verified' },
+    { id: 'uk-dev-scot', name: 'Scottish Parliament', house: 'Devolved Legislature', party: 'Institutional', seat: 'Holyrood (Edinburgh)', email: 'info@parliament.scot', phone: '0131 348 5000', fax: '', address: 'Scottish Parliament, Edinburgh EH99 1SP', url: 'https://www.parliament.scot/', press: false, source: 'Verified' },
+    { id: 'uk-dev-senedd', name: 'Welsh Parliament (Senedd Cymru)', house: 'Devolved Legislature', party: 'Institutional', seat: 'Cardiff Bay', email: 'contact@senedd.wales', phone: '', fax: '', address: 'Cardiff Bay, Cardiff CF99 1SN', url: 'https://senedd.wales/', press: false, source: 'Verified' },
+    { id: 'uk-dev-ni', name: 'Northern Ireland Assembly', house: 'Devolved Legislature', party: 'Institutional', seat: 'Parliament Buildings, Stormont', email: 'info@niassembly.gov.uk', phone: '', fax: '', address: 'Stormont, Belfast BT4 3SW', url: 'https://www.niassembly.gov.uk/', press: false, source: 'Verified' },
+    { id: 'uk-mp-4514', name: 'Rt Hon Sir Keir Starmer MP', house: 'House of Commons', party: 'Labour', seat: 'Holborn and St Pancras', email: 'keir.starmer.mp@parliament.uk', phone: '', fax: '', address: 'House of Commons, London SW1A 0AA', url: 'https://members.parliament.uk/member/4514/contact', press: false, source: 'Verified API Sample' },
+    { id: 'uk-pty-lab', name: 'Labour Party HQ', house: 'Political Party HQ', party: 'Labour', seat: 'Party Headquarters', email: '', phone: '08705 900 200', fax: '020 7783 1234', address: '39 Victoria Street, London SW1H 0HA', url: 'https://www.labour.org.uk', press: true, source: 'Verified' },
+    { id: 'uk-pty-con', name: 'Conservative Party HQ', house: 'Political Party HQ', party: 'Conservative', seat: 'Party Headquarters', email: '', phone: '020 7222 9000', fax: '', address: '30 Millbank, London SW1P 4DP', url: 'https://www.conservatives.com', press: true, source: 'Verified' },
+    { id: 'uk-pty-ld', name: 'Liberal Democrats HQ', house: 'Political Party HQ', party: 'Liberal Democrat', seat: 'Party Headquarters', email: '', phone: '020 7222 7999', fax: '', address: '4 Cowley Street, London SW1P 3NB', url: 'https://www.libdems.org.uk', press: true, source: 'Verified' },
+    { id: 'uk-pty-snp', name: 'Scottish National Party HQ', house: 'Political Party HQ', party: 'SNP', seat: 'Party Headquarters', email: '', phone: '0131 525 8900', fax: '', address: '107 McDonald Road, Edinburgh EH7 4NW', url: 'https://www.snp.org', press: true, source: 'Verified' },
+    { id: 'uk-pty-pc', name: 'Plaid Cymru HQ', house: 'Political Party HQ', party: 'Plaid Cymru', seat: 'Party Headquarters', email: '', phone: '029 2047 2272', fax: '', address: 'Ty Gwynfor, Marine Chambers, Cardiff CF10 4AL', url: 'https://www.plaidcymru.org', press: true, source: 'Verified' },
+    { id: 'uk-pty-dup', name: 'Democratic Unionist Party HQ', house: 'Political Party HQ', party: 'DUP', seat: 'Party Headquarters', email: '', phone: '028 9047 1155', fax: '', address: '91 Dundela Avenue, Belfast BT4 3BU', url: 'https://www.dup.org.uk', press: true, source: 'Verified' },
+    { id: 'uk-pty-uup', name: 'Ulster Unionist Party HQ', house: 'Political Party HQ', party: 'UUP', seat: 'Party Headquarters', email: '', phone: '028 9046 3200', fax: '', address: '174 Albertbridge Road, Belfast BT5 4GS', url: 'https://www.uup.org', press: true, source: 'Verified' },
+    { id: 'uk-pty-sdlp', name: 'SDLP HQ', house: 'Political Party HQ', party: 'SDLP', seat: 'Party Headquarters', email: '', phone: '028 9024 7700', fax: '', address: 'Cranmore House, 121 Ormeau Rd, Belfast BT7 1SH', url: 'https://www.sdlp.ie', press: true, source: 'Verified' },
+    { id: 'uk-pty-sf', name: 'Sinn Féin HQ', house: 'Political Party HQ', party: 'Sinn Féin', seat: 'Party Headquarters', email: '', phone: '028 9030 1719', fax: '', address: '53 Falls Road, Belfast BT12 4PD', url: 'https://www.sinnfein.ie', press: true, source: 'Verified' }
+  ];
+
+  const WORKSPACE_DOSSIER = [
+    { id: 'doc-hspa1', kind: 'Google Doc', title: 'HSPA_U-EMANE_Unified_Technical_Compendium', size: 'Doc', url: 'https://docs.google.com/document/d/1a_7VzFg69x6PronhF53VVrghdQoZD_wJXv4z4vzaFaY/edit?usp=drivesdk&ouid=117672565229077903630', checked: true },
+    { id: 'doc-hspa2', kind: 'Google Doc', title: 'HSPA_UCIS_BSBS_Master_Technical_Compendium', size: 'Doc', url: 'https://docs.google.com/document/d/1mEsOuNmSeAM4vOTJ4mlNNB1ny0nle2ZLvCq-3h_oA2M/edit?usp=drivesdk&ouid=117672565229077903630', checked: true },
+    { id: 'doc-genomic', kind: 'Google Doc', title: 'Genomic Justice Comprehensive Master Book', size: 'Doc', url: 'https://docs.google.com/document/d/1lf0L5fTmC-JlKU_uFY4k5mooRE9EHSediIf_A1bg_Qs/edit?usp=drivesdk&ouid=117672565229077903630', checked: true },
+    { id: 'pdf-master', kind: 'Drive PDF', title: 'McLaughlin_Complete_Master.pdf', size: '2.38 MB (Gmail-ready)', url: 'https://drive.google.com/file/d/1e_nGMHJTBdNh71WR8TE35S3QdzgzEUYN/view?usp=drivesdk', checked: true },
+    { id: 'pdf-un', kind: 'Drive PDF', title: '[Merge]UN_Consolidated_Submission_McLaughlin_Rev2 (compressed)', size: '8.24 MB (Gmail-ready)', url: 'https://drive.google.com/file/d/1LDHg0Tyz8GMbbf4ksXXAkZi-jLU9OvOi/view?usp=drivesdk', checked: true },
+    { id: 'pdf-tikz', kind: 'Drive PDF', title: 'baltimore-master-tikz-dossier.pdf', size: '334 KB (Gmail-ready)', url: 'https://drive.google.com/file/d/1bKBL17uNY5wU_if-VP1GximtDIm8mBBq/view?usp=drivesdk', checked: false },
+    { id: 'csv-idx', kind: 'Drive CSV', title: 'table00_master_index.csv', size: '1.5 KB', url: 'https://drive.google.com/file/d/1YlSL0OCg38uYb9lMicKlTQz17fP_Z5Bi/view?usp=drivesdk', checked: false },
+    { id: 'csv-stats', kind: 'Drive CSV', title: 'table13_key_statistics_master.csv', size: '6.0 KB', url: 'https://drive.google.com/file/d/1UnfEu7uwiT3RoJAqcbAlsB88QqiI5ONj/view?usp=drivesdk', checked: false },
+    { id: 'nb-unified', kind: 'Gemini Notebook', title: 'Unified Framework for Systemic Trust, Triage, and Cryptography', size: '14 sources', url: 'https://gemini.google.com/notebook/1203c0e5-d63f-45d7-8e47-1012375d1660', checked: true },
+    { id: 'nb-hspa', kind: 'Gemini Notebook', title: 'HSPA/RIGOR Omnibus Technical and Legal Dossier', size: '4 sources', url: 'https://gemini.google.com/notebook/c734d7bf-1acc-4b42-99e9-6694314ad1dd', checked: false },
+    { id: 'nb-bham', kind: 'Gemini Notebook', title: 'Birmingham Degree Application (UK Advanced Standing)', size: '11 sources', url: 'https://gemini.google.com/notebook/050a2fdd-9a04-4c86-9923-07c76f14af13', checked: false }
+  ];
+
+  // App State
+  let state = {
+    contacts: loadState() || BASELINE_CONTACTS.map(c => ({ ...c })),
+    selectedIds: new Set(['uk-hc-enq', 'uk-hc-press', 'uk-hl-enq', 'uk-hl-member', 'uk-hl-press', 'uk-sc-home', 'uk-hl-jha', 'uk-dev-scot', 'uk-dev-senedd', 'uk-dev-ni']),
+    houseFilter: 'All',
+    search: '',
+    hasEmail: false,
+    hasFax: false,
+    pressOnly: false,
+    sortBy: 'name',
+    page: 1,
+    editingId: null,
+    history: [],
+    auditLog: ['Baseline verified directory loaded (24 official UK Parliament, Devolved, Committee & Party HQ records).'],
+    chunkOffset: 0,
+    activeTab: 'directory'
+  };
+
+  let syncCtrl = { active: false, paused: false, abort: false };
+  let breakdownChart = null;
+  let chamberSeats = [];
+  let chamberWave = 0;
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
+    } catch { return null; }
+  }
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.contacts)); } catch {}
+  }
+
+  function showToast(msg, tone = 'emerald') {
+    const el = document.getElementById('toast');
+    const bg = tone === 'amber' ? 'bg-amber-600' : tone === 'rose' ? 'bg-rose-600' : 'bg-emerald-600';
+    el.className = `fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl ${bg} text-white text-xs font-semibold shadow-2xl flex items-center gap-2 anim-enter`;
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.add('hidden'), 2800);
+  }
+
+  function copyText(text, label = 'Copied to clipboard') {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => showToast(label)).catch(() => fallbackCopy(text, label));
+    } else { fallbackCopy(text, label); }
+  }
+  function fallbackCopy(text, label) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); showToast(label); } catch { showToast('Copy failed — select manually', 'rose'); }
+    document.body.removeChild(ta);
+  }
+
+  function isValidEmail(e) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e || '').trim());
+  }
+
+  function getFiltered() {
+    const q = state.search.trim().toLowerCase();
+    let list = state.contacts.filter(c => {
+      if (state.houseFilter !== 'All' && c.house !== state.houseFilter) return false;
+      if (state.hasEmail && !isValidEmail(c.email)) return false;
+      if (state.hasFax && !(c.fax && c.fax.trim())) return false;
+      if (state.pressOnly && !c.press) return false;
+      if (q) {
+        const hay = `${c.name} ${c.house} ${c.party} ${c.seat} ${c.email} ${c.phone} ${c.fax} ${c.address}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    const s = state.sortBy;
+    list.sort((a, b) => {
+      if (s === 'email') return (isValidEmail(b.email) ? 1 : 0) - (isValidEmail(a.email) ? 1 : 0) || a.name.localeCompare(b.name);
+      return String(a[s] || '').localeCompare(String(b[s] || ''));
+    });
+    return list;
+  }
+
+  function getValidationIssues() {
+    const issues = [];
+    const seen = new Map();
+    state.contacts.forEach(c => {
+      if (c.email && c.email.trim()) {
+        const norm = c.email.trim().toLowerCase();
+        if (!isValidEmail(norm)) issues.push({ id: c.id, type: 'Malformed email', detail: `${c.name}: "${c.email}"` });
+        if (seen.has(norm)) issues.push({ id: c.id, type: 'Duplicate email', detail: `${c.name} duplicates ${seen.get(norm)} (${norm})` });
+        else seen.set(norm, c.name);
+      }
+    });
+    return issues;
+  }
+
+  function escapeHtml(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function partyColor(party) {
+    if (!party) return '#64748b';
+    for (const [k, v] of Object.entries(PARTY_COLORS)) {
+      if (party.toLowerCase().includes(k.toLowerCase())) return v;
+    }
+    return '#38bdf8';
+  }
+
+  // Renderers
+  function renderPills() {
+    const houses = ['All', 'House of Commons', 'House of Lords', 'Select Committee', 'Devolved Legislature', 'Political Party HQ', 'Press / Media', 'Custom'];
+    const wrap = document.getElementById('houseFilterPills');
+    wrap.innerHTML = houses.map(h => {
+      const count = h === 'All' ? state.contacts.length : state.contacts.filter(c => c.house === h).length;
+      const active = state.houseFilter === h;
+      return `<button data-house="${escapeHtml(h)}" class="px-2.5 py-1 rounded-full text-xs font-semibold border transition ${active ? 'bg-amber-500/25 border-amber-400 text-amber-200' : 'bg-slate-900/70 border-slate-700 text-slate-300 hover:border-slate-500'}">${escapeHtml(h)} <span class="opacity-70">(${count})</span></button>`;
+    }).join('');
+  }
+
+  function renderKPIs(filtered) {
+    const total = state.contacts.length;
+    const withEmail = state.contacts.filter(c => isValidEmail(c.email)).length;
+    const withPhone = state.contacts.filter(c => c.phone && c.phone.trim()).length;
+    const withFax = state.contacts.filter(c => c.fax && c.fax.trim()).length;
+    const issues = getValidationIssues();
+    document.getElementById('kpiTotal').textContent = total.toLocaleString();
+    document.getElementById('kpiFilteredNote').textContent = `${filtered.length.toLocaleString()} shown`;
+    document.getElementById('kpiEmails').textContent = withEmail.toLocaleString();
+    document.getElementById('kpiEmailPct').textContent = `${total ? Math.round((withEmail / total) * 100) : 0}% coverage`;
+    document.getElementById('kpiPhones').textContent = withPhone.toLocaleString();
+    document.getElementById('kpiFax').textContent = withFax.toLocaleString();
+    document.getElementById('kpiSelected').textContent = state.selectedIds.size.toLocaleString();
+    document.getElementById('kpiIssues').textContent = `${issues.length} issue${issues.length === 1 ? '' : 's'} flagged`;
+  }
+
+  function renderTable(filtered) {
+    const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+    if (state.page > totalPages) state.page = totalPages;
+    const start = (state.page - 1) * PAGE_SIZE;
+    const slice = filtered.slice(start, start + PAGE_SIZE);
+    const tbody = document.getElementById('directoryBody');
+
+    if (slice.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="8" class="p-8 text-center text-slate-400">No matching contacts. Try clearing filters or syncing live seats from the UK Parliament API.</td></tr>`;
+    } else {
+      tbody.innerHTML = slice.map(c => {
+        const checked = state.selectedIds.has(c.id) ? 'checked' : '';
+        const pCol = partyColor(c.party);
+        const hCls = c.house === 'House of Commons' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+                   : c.house === 'House of Lords' ? 'bg-red-500/15 text-red-300 border-red-500/35'
+                   : c.house === 'Press / Media' ? 'bg-amber-500/15 text-amber-300 border-amber-500/35'
+                   : 'bg-sky-500/15 text-sky-300 border-sky-500/35';
+        return `<tr class="row-hover">
+          <td class="p-3"><input type="checkbox" data-sel="${escapeHtml(c.id)}" ${checked} class="rounded bg-slate-800 border-slate-600" /></td>
+          <td class="p-3">
+            <div class="font-semibold text-white">${escapeHtml(c.name)}</div>
+            <div class="text-[11px] text-slate-400 flex items-center gap-1.5">
+              <span>${escapeHtml(c.source || '')}</span>
+              ${c.press ? '<span class="text-amber-300 font-semibold">• Press</span>' : ''}
+            </div>
+          </td>
+          <td class="p-3"><span class="badge border ${hCls}">${escapeHtml(c.house)}</span></td>
+          <td class="p-3">
+            <div class="text-slate-200 text-xs">${escapeHtml(c.seat || '—')}</div>
+            <div class="flex items-center gap-1.5 text-[11px] text-slate-400 mt-0.5">
+              <span class="w-2 h-2 rounded-full" style="background:${pCol}"></span>
+              <span>${escapeHtml(c.party || '—')}</span>
+            </div>
+          </td>
+          <td class="p-3 font-mono text-xs">
+            ${isValidEmail(c.email)
+              ? `<button data-copy="${escapeHtml(c.email)}" class="text-emerald-300 hover:text-emerald-200 hover:underline text-left">${escapeHtml(c.email)}</button>`
+              : c.email ? `<span class="text-rose-300">${escapeHtml(c.email)} (check)</span>` : '<span class="text-slate-500">—</span>'}
+          </td>
+          <td class="p-3 text-xs">
+            ${c.phone ? `<div class="text-sky-300">T: ${escapeHtml(c.phone)}</div>` : ''}
+            ${c.fax ? `<div class="text-purple-300">F: ${escapeHtml(c.fax)}</div>` : ''}
+            ${!c.phone && !c.fax ? '<span class="text-slate-500">—</span>' : ''}
+          </td>
+          <td class="p-3 text-xs text-slate-300 max-w-[200px]">
+            <div class="truncate" title="${escapeHtml(c.address)}">${escapeHtml(c.address || '—')}</div>
+            ${c.url ? `<a href="${escapeHtml(c.url)}" target="_blank" rel="noopener" class="text-[11px] text-amber-300 hover:underline">Profile / Portal ↗</a>` : ''}
+          </td>
+          <td class="p-3 text-right whitespace-nowrap">
+            <button data-edit="${escapeHtml(c.id)}" class="p-1.5 rounded-lg hover:bg-slate-700 text-slate-300 hover:text-white" title="Edit"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+            <button data-del="${escapeHtml(c.id)}" class="p-1.5 rounded-lg hover:bg-rose-900/60 text-slate-400 hover:text-rose-300" title="Delete"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+    document.getElementById('tableFooterInfo').textContent = `Showing ${slice.length ? start + 1 : 0}–${start + slice.length} of ${filtered.length.toLocaleString()} filtered (${state.contacts.length.toLocaleString()} total)`;
+    document.getElementById('pageLabel').textContent = `${state.page} / ${totalPages}`;
+    document.getElementById('btnPrevPage').disabled = state.page <= 1;
+    document.getElementById('btnNextPage').disabled = state.page >= totalPages;
+    if (window.lucide) lucide.createIcons();
+  }
+
+  function buildSummaryMarkdown() {
+    const total = state.contacts.length;
+    const withEmail = state.contacts.filter(c => isValidEmail(c.email)).length;
+    const withPhone = state.contacts.filter(c => c.phone && c.phone.trim()).length;
+    const withFax = state.contacts.filter(c => c.fax && c.fax.trim()).length;
+    const issues = getValidationIssues();
+    const byHouse = {};
+    state.contacts.forEach(c => { byHouse[c.house] = (byHouse[c.house] || 0) + 1; });
+    const houseLines = Object.entries(byHouse).sort((a, b) => b[1] - a[1]).map(([k, v]) => `- **${k}**: ${v}`).join('\n');
+    return `# UK Parliament Contact & Seat Hub — Auto-Summary
+Generated: ${new Date().toISOString()}
+
+## Key Metrics
+- **Total Records**: ${total}
+- **Valid Emails**: ${withEmail} (${total ? Math.round((withEmail / total) * 100) : 0}%)
+- **Phone / Text Relay**: ${withPhone}
+- **Official Fax Lines**: ${withFax}
+- **Selected for BCC**: ${state.selectedIds.size}
+- **Validation Issues**: ${issues.length}
+
+## Breakdown by House / Category
+${houseLines}
+
+## Active Notes
+- Official live source: https://members-api.parliament.uk (Open Parliament Licence)
+- Select Committee written evidence should be submitted via official committee portals (<25 MB, editable format).`;
+  }
+
+  function renderSummary() {
+    document.getElementById('autoSummaryText').textContent = buildSummaryMarkdown();
+    document.getElementById('btnUndoCorrections').disabled = state.history.length === 0;
+    document.getElementById('correctionLog').innerHTML = state.auditLog.slice(-15).reverse().map(l => `<div>• ${escapeHtml(l)}</div>`).join('');
+    const issues = getValidationIssues();
+    document.getElementById('validationFlags').innerHTML = issues.length === 0
+      ? `<div class="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-semibold">No malformed or duplicate emails detected.</div>`
+      : issues.slice(0, 8).map(i => `<div class="p-2 rounded-lg bg-rose-500/15 border border-rose-500/35 text-rose-200"><b>${escapeHtml(i.type)}:</b> ${escapeHtml(i.detail)}</div>`).join('');
+
+    const ctx = document.getElementById('breakdownChart');
+    if (window.Chart && ctx) {
+      const counts = {};
+      state.contacts.forEach(c => { counts[c.house] = (counts[c.house] || 0) + 1; });
+      const labels = Object.keys(counts);
+      const data = Object.values(counts);
+      const colors = ['#10b981', '#dc2626', '#38bdf8', '#c8a45e', '#a855f7', '#f59e0b', '#64748b'];
+      if (breakdownChart) breakdownChart.destroy();
+      breakdownChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: { labels, datasets: [{ data, backgroundColor: colors.slice(0, labels.length), borderColor: '#060e1a', borderWidth: 2 }] },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1', font: { size: 11 } } } }
+        }
+      });
+    }
+  }
+
+  function getSelectedEmails() {
+    const out = [];
+    const seen = new Set();
+    state.contacts.forEach(c => {
+      if (state.selectedIds.has(c.id) && isValidEmail(c.email)) {
+        const em = c.email.trim().toLowerCase();
+        if (!seen.has(em)) { seen.add(em); out.push(em); }
+      }
+    });
+    return out;
+  }
+
+  function renderBCC() {
+    const emails = getSelectedEmails();
+    document.getElementById('bccCountLabel').textContent = emails.length;
+    document.getElementById('bccListArea').value = emails.join(', ');
+    document.getElementById('chunkInfo').textContent = emails.length > 50 ? `Chunk starts @ ${state.chunkOffset + 1}` : '';
+    const dList = document.getElementById('dossierList');
+    dList.innerHTML = WORKSPACE_DOSSIER.map(d => `
+      <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-900/75 border border-slate-800 hover:border-amber-500/40 cursor-pointer transition">
+        <input type="checkbox" data-dossier="${d.id}" ${d.checked ? 'checked' : ''} class="mt-1 rounded bg-slate-800 border-slate-600 text-amber-500" />
+        <div class="min-w-0 flex-1">
+          <div class="text-xs font-semibold text-white truncate">${escapeHtml(d.title)}</div>
+          <div class="text-[11px] text-slate-400 flex items-center gap-2 flex-wrap">
+            <span class="text-amber-300">${escapeHtml(d.kind)}</span>
+            <span>• ${escapeHtml(d.size)}</span>
+            <a href="${escapeHtml(d.url)}" target="_blank" rel="noopener" class="text-sky-300 hover:underline">Open ↗</a>
+          </div>
+        </div>
+      </label>`).join('');
+  }
+
+  function initDefaultBccBody() {
+    const area = document.getElementById('bccBody');
+    if (area.value.trim()) return;
+    area.value = `To Whom It May Concern,
+
+Please accept this formal notice of submission regarding the consolidated pro se record MCL-MASTER-2026-002 (One Volume Unified Edition, November 29, 2026), submitted by Caustin Lee McLaughlin under The Public Trust and Exchange Foundation.
+
+The record synthesizes constitutional litigation, genomic data sovereignty and privacy analysis, post-quantum cryptographic architecture proposals, and public-trust research, explicitly separating adopted law from proposals, models/simulations, and design targets.
+
+Referenced identifiers:
+Master Document ID: MCL-MASTER-2026-002
+International Submission Reference: A/HRC/SP/2026/McL-Rev.2
+Technical Reference: UN/PSDLEF/GFQA/2026/001
+
+We respectfully request confirmation of receipt and guidance on the appropriate parliamentary, committee, or archival routing channel. Full supporting files are available upon request or via the links provided.
+
+Respectfully submitted,
+Caustin Lee McLaughlin
+Baltimore, Maryland / Washington, D.C.`;
+  }
+
+  function renderAll() {
+    const filtered = getFiltered();
+    renderPills();
+    renderKPIs(filtered);
+    renderTable(filtered);
+    if (state.activeTab === 'summary') renderSummary();
+    if (state.activeTab === 'bcc') renderBCC();
+    if (state.activeTab === 'chamber') buildChamberSeats();
+  }
+
+  // Live AJAX Sync with official UK Parliament Members API
+  async function syncHouse(houseNum) {
+    if (syncCtrl.active) return;
+    syncCtrl = { active: true, paused: false, abort: false };
+    const houseName = houseNum === 1 ? 'House of Commons' : 'House of Lords';
+    const wrap = document.getElementById('syncProgressWrap');
+    const bar = document.getElementById('syncProgressBar');
+    const txt = document.getElementById('syncStatusText');
+    const pct = document.getElementById('syncPctText');
+    const errNote = document.getElementById('syncErrorNote');
+    const btnPause = document.getElementById('btnPauseSync');
+    const btnStop = document.getElementById('btnStopSync');
+    const fetchDetails = document.getElementById('chkFetchDetails').checked;
+
+    wrap.classList.remove('hidden');
+    btnPause.classList.remove('hidden');
+    btnStop.classList.remove('hidden');
+    errNote.textContent = '';
+
+    let skip = 0;
+    const take = 20;
+    let totalResults = houseNum === 1 ? 650 : 800;
+    let loaded = 0;
+    let added = 0;
+
+    try {
+      while (!syncCtrl.abort && skip < totalResults) {
+        while (syncCtrl.paused && !syncCtrl.abort) {
+          txt.textContent = `Paused (${loaded}/${totalResults} ${houseName} fetched)...`;
+          await new Promise(r => setTimeout(r, 250));
+        }
+        if (syncCtrl.abort) break;
+
+        const url = `https://members-api.parliament.uk/api/Members/Search?House=${houseNum}&IsCurrentMember=true&skip=${skip}&take=${take}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        totalResults = data.totalResults || totalResults;
+        const items = data.items || [];
+        if (items.length === 0) break;
+
+        for (const it of items) {
+          if (syncCtrl.abort) break;
+          const v = it.value || {};
+          const mId = v.id;
+          const cid = `uk-api-${mId}`;
+          let email = '';
+          let phone = '';
+          let fax = '';
+          let address = houseNum === 1 ? 'House of Commons, London SW1A 0AA' : 'House of Lords, London SW1A 0AA';
+
+          if (fetchDetails && mId) {
+            try {
+              const cres = await fetch(`https://members-api.parliament.uk/api/Members/${mId}/Contact`);
+              if (cres.ok) {
+                const cjson = await cres.json();
+                const vals = cjson.value || [];
+                const parl = vals.find(x => (x.type || '').toLowerCase().includes('parliamentary')) || vals[0];
+                if (parl) {
+                  email = parl.email || '';
+                  phone = parl.phone || '';
+                  fax = parl.fax || '';
+                  const parts = [parl.line1, parl.line2, parl.line3, parl.postcode].filter(Boolean);
+                  if (parts.length) address = parts.join(', ');
+                }
+              }
+            } catch {}
+          }
+
+          const rec = {
+            id: cid,
+            name: v.nameDisplayAs || v.nameFullTitle || `Member ${mId}`,
+            house: houseName,
+            party: v.latestParty ? v.latestParty.name : 'Independent',
+            seat: v.latestHouseMembership ? (v.latestHouseMembership.membershipFrom || houseName) : houseName,
+            email: (email || '').trim().toLowerCase(),
+            phone: phone || '',
+            fax: fax || '',
+            address,
+            url: `https://members.parliament.uk/member/${mId}/contact`,
+            press: false,
+            source: 'Live API'
+          };
+
+          const existingIdx = state.contacts.findIndex(x => x.id === cid || (rec.email && x.email && x.email.toLowerCase() === rec.email));
+          if (existingIdx >= 0) {
+            state.contacts[existingIdx] = { ...state.contacts[existingIdx], ...rec, email: rec.email || state.contacts[existingIdx].email };
+          } else {
+            state.contacts.push(rec);
+            added++;
+          }
+          loaded++;
+        }
+
+        skip += take;
+        const p = Math.min(100, Math.round((skip / totalResults) * 100));
+        bar.style.width = `${p}%`;
+        pct.textContent = `${p}%`;
+        txt.textContent = `Syncing ${houseName}: ${loaded} / ${totalResults} (+${added} new)...`;
+        saveState();
+        renderAll();
+      }
+      document.getElementById('syncBadge').textContent = `Synced ${houseName}`;
+      state.auditLog.push(`Live API sync (${houseName}): processed ${loaded}, added ${added} records.`);
+      showToast(`${houseName} sync finished (+${added} new)`);
+    } catch (err) {
+      errNote.textContent = `Live API unreachable (${err.message}). Keeping verified local directory intact.`;
+      showToast('Live API unreachable — using local verified data', 'amber');
+    } finally {
+      syncCtrl.active = false;
+      btnPause.classList.add('hidden');
+      btnStop.classList.add('hidden');
+      txt.textContent = syncCtrl.abort ? `Sync stopped at ${loaded} records.` : `Sync complete: ${loaded} ${houseName} records processed.`;
+      saveState();
+      renderAll();
+    }
+  }
+
+  async function lookupPostcode() {
+    const q = document.getElementById('postcodeInput').value.trim();
+    if (!q) return;
+    const banner = document.getElementById('postcodeBanner');
+    banner.classList.remove('hidden');
+    banner.innerHTML = `<span class="text-xs text-slate-300">Querying <code class="text-amber-300">members-api.parliament.uk</code> for "${escapeHtml(q)}"...</span>`;
+    try {
+      const res = await fetch(`https://members-api.parliament.uk/api/Location/Constituency/Search?searchText=${encodeURIComponent(q)}&skip=0&take=3`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const first = (data.items || [])[0];
+      if (!first) {
+        banner.innerHTML = `<span class="text-xs text-amber-300">No constituency match found for "${escapeHtml(q)}".</span><button id="closePcBanner" class="text-xs text-slate-400 hover:text-white">Dismiss</button>`;
+        document.getElementById('closePcBanner').onclick = () => banner.classList.add('hidden');
+        return;
+      }
+      const seat = first.value.name;
+      const rep = first.value.currentRepresentation && first.value.currentRepresentation.member && first.value.currentRepresentation.member.value;
+      const mId = rep ? rep.id : null;
+      let email = '';
+      if (mId) {
+        try {
+          const cres = await fetch(`https://members-api.parliament.uk/api/Members/${mId}/Contact`);
+          if (cres.ok) {
+            const cjson = await cres.json();
+            const parl = (cjson.value || []).find(x => (x.type || '').toLowerCase().includes('parliamentary')) || (cjson.value || [])[0];
+            if (parl) email = parl.email || '';
+          }
+        } catch {}
+      }
+      banner.innerHTML = `<div class="text-xs text-white"><b>${escapeHtml(seat)}</b> — ${escapeHtml(rep ? rep.nameDisplayAs : 'Vacant')} (${escapeHtml(rep && rep.latestParty ? rep.latestParty.name : '')}) ${email ? `• <span class="text-emerald-300 font-mono">${escapeHtml(email)}</span>` : ''}</div>
+        <div class="flex gap-2">
+          ${rep ? `<button id="btnAddFoundMp" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Add &amp; Select</button>` : ''}
+          <button id="closePcBanner" class="text-xs text-slate-400 hover:text-white">Dismiss</button>
+        </div>`;
+      document.getElementById('closePcBanner').onclick = () => banner.classList.add('hidden');
+      const addBtn = document.getElementById('btnAddFoundMp');
+      if (addBtn && rep) {
+        addBtn.onclick = () => {
+          const id = `uk-api-${rep.id}`;
+          if (!state.contacts.some(c => c.id === id)) {
+            state.contacts.unshift({ id, name: rep.nameDisplayAs, house: 'House of Commons', party: rep.latestParty ? rep.latestParty.name : '', seat, email, phone: '', fax: '', address: 'House of Commons, London SW1A 0AA', url: `https://members.parliament.uk/member/${rep.id}/contact`, press: false, source: 'Postcode Lookup' });
+          }
+          state.selectedIds.add(id);
+          saveState();
+          renderAll();
+          showToast(`Added ${rep.nameDisplayAs} to directory & BCC`);
+        };
+      }
+    } catch (e) {
+      banner.innerHTML = `<span class="text-xs text-amber-300">Live lookup unavailable (${escapeHtml(e.message)}).</span><button id="closePcBanner" class="text-xs text-slate-400 hover:text-white">Dismiss</button>`;
+      document.getElementById('closePcBanner').onclick = () => banner.classList.add('hidden');
+    }
+  }
+
+  // Exports
+  function downloadFile(filename, content, mime) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function exportMD() {
+    const rows = getFiltered().map(c => `| ${c.name} | ${c.house} | ${c.party} | ${c.seat} | ${c.email} | ${c.phone} | ${c.fax} | ${c.address} |`).join('\n');
+    const md = `${buildSummaryMarkdown()}\n\n## Directory Table\n| Name / Office | House | Party | Seat | Email | Phone | Fax | Address |\n|---|---|---|---|---|---|---|---|\n${rows}\n`;
+    downloadFile('uk_parliament_contacts.md', md, 'text/markdown;charset=utf-8');
+    showToast('Exported uk_parliament_contacts.md');
+  }
+
+  function exportTXT() {
+    const emails = getSelectedEmails();
+    const cards = getFiltered().map(c => `[${c.house}] ${c.name} — ${c.seat} (${c.party})\n  Email: ${c.email || 'N/A'} | Phone: ${c.phone || 'N/A'} | Fax: ${c.fax || 'N/A'}\n  Address: ${c.address || 'N/A'}\n`).join('\n');
+    const txt = `UK PARLIAMENT CONTACT HUB EXPORT\nGenerated: ${new Date().toISOString()}\n\nBCC LIST (${emails.length}):\n${emails.join(', ')}\n\nRECORDS (${getFiltered().length}):\n${cards}`;
+    downloadFile('uk_parliament_contacts.txt', txt, 'text/plain;charset=utf-8');
+    showToast('Exported uk_parliament_contacts.txt');
+  }
+
+  function csvEsc(v) {
+    const s = String(v == null ? '' : v);
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  }
+
+  function exportCSV() {
+    const header = ['Name', 'House', 'Party', 'Seat', 'Email', 'Phone', 'Fax', 'Address', 'URL', 'Press', 'Source'];
+    const lines = [header.join(',')];
+    getFiltered().forEach(c => {
+      lines.push([c.name, c.house, c.party, c.seat, c.email, c.phone, c.fax, c.address, c.url, c.press ? 'Yes' : 'No', c.source].map(csvEsc).join(','));
+    });
+    downloadFile('uk_parliament_contacts.csv', '\uFEFF' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+    showToast('Exported uk_parliament_contacts.csv');
+  }
+
+  function xmlEsc(v) {
+    return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function exportXLS() {
+    const cols = ['Name', 'House', 'Party', 'Seat', 'Email', 'Phone', 'Fax', 'Address', 'URL', 'Press'];
+    const rowXml = getFiltered().map(c => `<Row>${[c.name, c.house, c.party, c.seat, c.email, c.phone, c.fax, c.address, c.url, c.press ? 'Yes' : 'No'].map(v => `<Cell><Data ss:Type="String">${xmlEsc(v)}</Data></Cell>`).join('')}</Row>`).join('');
+    const total = state.contacts.length;
+    const withEmail = state.contacts.filter(c => isValidEmail(c.email)).length;
+    const xls = `<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+  <Styles><Style ss:ID="hdr"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#0f172a" ss:Pattern="Solid"/></Style></Styles>
+  <Worksheet ss:Name="Summary"><Table>
+    <Row><Cell ss:StyleID="hdr"><Data ss:Type="String">Metric</Data></Cell><Cell ss:StyleID="hdr"><Data ss:Type="String">Value</Data></Cell></Row>
+    <Row><Cell><Data ss:Type="String">Total Contacts</Data></Cell><Cell><Data ss:Type="Number">${total}</Data></Cell></Row>
+    <Row><Cell><Data ss:Type="String">Valid Emails</Data></Cell><Cell><Data ss:Type="Number">${withEmail}</Data></Cell></Row>
+    <Row><Cell><Data ss:Type="String">Selected for BCC</Data></Cell><Cell><Data ss:Type="Number">${state.selectedIds.size}</Data></Cell></Row>
+  </Table></Worksheet>
+  <Worksheet ss:Name="Parliament Directory"><Table>
+    <Row>${cols.map(c => `<Cell ss:StyleID="hdr"><Data ss:Type="String">${c}</Data></Cell>`).join('')}</Row>
+    ${rowXml}
+  </Table></Worksheet>
+</Workbook>`;
+    downloadFile('uk_parliament_contacts.xls', xls, 'application/vnd.ms-excel;charset=utf-8');
+    showToast('Exported uk_parliament_contacts.xls');
+  }
+
+  // Animated Particle Background Canvas
+  function initBgCanvas() {
+    const cv = document.getElementById('bgCanvas');
+    const ctx = cv.getContext('2d');
+    let w, h, pts = [];
+    function resize() {
+      w = cv.width = window.innerWidth;
+      h = cv.height = window.innerHeight;
+      pts = Array.from({ length: 42 }, () => ({
+        x: Math.random() * w, y: Math.random() * h,
+        vx: (Math.random() - 0.5) * 0.35, vy: (Math.random() - 0.5) * 0.35,
+        r: Math.random() * 1.8 + 0.6
+      }));
+    }
+    window.addEventListener('resize', resize);
+    resize();
+    function tick() {
+      ctx.clearRect(0, 0, w, h);
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        p.x += p.vx; p.y += p.vy;
+        if (p.x < 0 || p.x > w) p.vx *= -1;
+        if (p.y < 0 || p.y > h) p.vy *= -1;
+        ctx.fillStyle = 'rgba(200,164,94,0.45)';
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        for (let j = i + 1; j < pts.length; j++) {
+          const q = pts[j];
+          const d = Math.hypot(p.x - q.x, p.y - q.y);
+          if (d < 130) {
+            ctx.strokeStyle = `rgba(16,185,129,${0.14 * (1 - d / 130)})`;
+            ctx.lineWidth = 0.8;
+            ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+          }
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+    tick();
+  }
+
+  // Interactive 650-Seat Chamber Canvas
+  function buildChamberSeats() {
+    const cv = document.getElementById('chamberCanvas');
+    if (!cv) return;
+    const rect = cv.parentElement.getBoundingClientRect();
+    const w = cv.width = Math.max(320, Math.floor(rect.width));
+    const h = cv.height = Math.max(300, Math.floor(rect.height));
+    const cx = w / 2, cy = h * 0.86;
+    const maxR = Math.min(w * 0.44, h * 0.72);
+    const minR = maxR * 0.34;
+    const rows = 10;
+    const total = 650;
+    const commons = state.contacts.filter(c => c.house === 'House of Commons');
+    const others = state.contacts.filter(c => c.house !== 'House of Commons');
+    const pool = [...commons, ...others];
+
+    chamberSeats = [];
+    let idx = 0;
+    for (let r = 0; r < rows && idx < total; r++) {
+      const frac = r / (rows - 1);
+      const radius = minR + frac * (maxR - minR);
+      const count = Math.round(38 + frac * 54);
+      for (let i = 0; i < count && idx < total; i++) {
+        const angle = Math.PI + (i / Math.max(1, count - 1)) * Math.PI;
+        const x = cx + Math.cos(angle) * radius;
+        const y = cy + Math.sin(angle) * radius;
+        const rec = pool[idx] || null;
+        chamberSeats.push({ idx, x, y, r: Math.max(3.2, maxR * 0.015), rec, angle, row: r });
+        idx++;
+      }
+    }
+    const mode = document.getElementById('chamberColorMode').value;
+    const leg = document.getElementById('chamberLegend');
+    leg.innerHTML = mode === 'email'
+      ? `<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>Valid Email Loaded</span><span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>Loaded (No Email Yet)</span><span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-700"></span>Awaiting Live Sync</span>`
+      : mode === 'selected'
+      ? `<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>Selected for BCC</span><span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500/70"></span>Loaded Seat</span><span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-700"></span>Unloaded Seat</span>`
+      : Object.entries({ 'Labour': '#e11d48', 'Conservative': '#2563eb', 'Lib Dem': '#f59e0b', 'SNP': '#eab308', 'Institutional': '#c8a45e', 'Awaiting API Sync': '#334155' }).map(([k, col]) => `<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full" style="background:${col}"></span>${k}</span>`).join('');
+  }
+
+  let hoveredSeat = null;
+  function initChamberLoop() {
+    const cv = document.getElementById('chamberCanvas');
+    const ctx = cv.getContext('2d');
+    const tip = document.getElementById('seatTooltip');
+
+    cv.addEventListener('mousemove', e => {
+      const rect = cv.getBoundingClientRect();
+      const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+      hoveredSeat = null;
+      for (const s of chamberSeats) {
+        if (Math.hypot(s.x - mx, s.y - my) < s.r + 3) { hoveredSeat = s; break; }
+      }
+      if (hoveredSeat) {
+        tip.classList.remove('hidden');
+        tip.style.left = `${e.clientX}px`;
+        tip.style.top = `${e.clientY}px`;
+        tip.innerHTML = hoveredSeat.rec
+          ? `<div class="font-bold text-amber-200">${escapeHtml(hoveredSeat.rec.name)}</div><div class="text-slate-300">${escapeHtml(hoveredSeat.rec.seat)} • ${escapeHtml(hoveredSeat.rec.party)}</div><div class="text-emerald-300 font-mono">${escapeHtml(hoveredSeat.rec.email || 'Click Sync to fetch email')}</div>`
+          : `<div class="font-bold text-slate-200">Commons Seat #${hoveredSeat.idx + 1}</div><div class="text-slate-400">Click "Sync Commons (650)" to populate live MP data.</div>`;
+      } else { tip.classList.add('hidden'); }
+    });
+    cv.addEventListener('mouseleave', () => { hoveredSeat = null; tip.classList.add('hidden'); });
+    cv.addEventListener('click', () => {
+      if (hoveredSeat && hoveredSeat.rec) {
+        state.selectedIds.add(hoveredSeat.rec.id);
+        renderKPIs(getFiltered());
+        showToast(`Selected ${hoveredSeat.rec.name} for BCC`);
+      }
+    });
+
+    function draw(ts) {
+      if (state.activeTab === 'chamber' && chamberSeats.length) {
+        ctx.clearRect(0, 0, cv.width, cv.height);
+        const mode = document.getElementById('chamberColorMode').value;
+        // Speaker dais
+        const cx = cv.width / 2, cy = cv.height * 0.86;
+        ctx.fillStyle = 'rgba(200,164,94,0.18)';
+        ctx.beginPath(); ctx.arc(cx, cy, 24, Math.PI, 0); ctx.fill();
+        ctx.strokeStyle = 'rgba(200,164,94,0.5)'; ctx.lineWidth = 1.5; ctx.stroke();
+
+        for (const s of chamberSeats) {
+          let col = '#334155';
+          if (s.rec) {
+            if (mode === 'email') col = isValidEmail(s.rec.email) ? '#10b981' : '#f59e0b';
+            else if (mode === 'selected') col = state.selectedIds.has(s.rec.id) ? '#f59e0b' : '#10b981';
+            else col = partyColor(s.rec.party);
+          }
+          const pulse = chamberWave > 0 ? Math.max(0, Math.sin((ts * 0.008) - s.row * 0.65)) * 2.4 * chamberWave : 0;
+          const isHov = hoveredSeat === s;
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r + pulse + (isHov ? 2.5 : 0), 0, Math.PI * 2);
+          ctx.fill();
+          if (isHov || (s.rec && state.selectedIds.has(s.rec.id))) {
+            ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke();
+          }
+        }
+        if (chamberWave > 0) chamberWave = Math.max(0, chamberWave - 0.01);
+      }
+      requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+    window.addEventListener('resize', () => { if (state.activeTab === 'chamber') buildChamberSeats(); });
+  }
+
+  // Event Binding
+  function bindEvents() {
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.activeTab = btn.dataset.tab;
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById(`tab-${state.activeTab}`).classList.remove('hidden');
+        renderAll();
+      });
+    });
+
+    document.getElementById('searchInput').addEventListener('input', e => { state.search = e.target.value; state.page = 1; renderAll(); });
+    document.getElementById('sortSelect').addEventListener('change', e => { state.sortBy = e.target.value; renderAll(); });
+    document.getElementById('chkHasEmail').addEventListener('change', e => { state.hasEmail = e.target.checked; state.page = 1; renderAll(); });
+    document.getElementById('chkHasFax').addEventListener('change', e => { state.hasFax = e.target.checked; state.page = 1; renderAll(); });
+    document.getElementById('chkPressOnly').addEventListener('change', e => { state.pressOnly = e.target.checked; state.page = 1; renderAll(); });
+    document.getElementById('btnPrevPage').addEventListener('click', () => { if (state.page > 1) { state.page--; renderTable(getFiltered()); } });
+    document.getElementById('btnNextPage').addEventListener('click', () => { state.page++; renderTable(getFiltered()); });
+
+    document.getElementById('houseFilterPills').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-house]');
+      if (!btn) return;
+      state.houseFilter = btn.dataset.house;
+      state.page = 1;
+      renderAll();
+    });
+
+    document.getElementById('directoryBody').addEventListener('click', e => {
+      const copyBtn = e.target.closest('[data-copy]');
+      if (copyBtn) { copyText(copyBtn.dataset.copy, `Copied ${copyBtn.dataset.copy}`); return; }
+      const editBtn = e.target.closest('[data-edit]');
+      if (editBtn) { openEditModal(editBtn.dataset.edit); return; }
+      const delBtn = e.target.closest('[data-del]');
+      if (delBtn) {
+        state.history.push(JSON.parse(JSON.stringify(state.contacts)));
+        state.contacts = state.contacts.filter(c => c.id !== delBtn.dataset.del);
+        state.selectedIds.delete(delBtn.dataset.del);
+        state.auditLog.push(`Deleted record ${delBtn.dataset.del}.`);
+        saveState(); renderAll(); showToast('Contact deleted', 'amber');
+      }
+    });
+    document.getElementById('directoryBody').addEventListener('change', e => {
+      const cb = e.target.closest('input[data-sel]');
+      if (!cb) return;
+      if (cb.checked) state.selectedIds.add(cb.dataset.sel);
+      else state.selectedIds.delete(cb.dataset.sel);
+      renderKPIs(getFiltered());
+    });
+    document.getElementById('chkHeaderSelect').addEventListener('change', e => {
+      getFiltered().forEach(c => e.target.checked ? state.selectedIds.add(c.id) : state.selectedIds.delete(c.id));
+      renderAll();
+    });
+    document.getElementById('btnSelectFiltered').addEventListener('click', () => {
+      getFiltered().forEach(c => state.selectedIds.add(c.id));
+      renderAll(); showToast('Selected all filtered contacts');
+    });
+    document.getElementById('btnClearSelection').addEventListener('click', () => {
+      state.selectedIds.clear(); renderAll(); showToast('Selection cleared', 'amber');
+    });
+
+    document.getElementById('btnSyncCommons').addEventListener('click', () => syncHouse(1));
+    document.getElementById('btnSyncLords').addEventListener('click', () => syncHouse(2));
+    document.getElementById('btnPauseSync').addEventListener('click', () => {
+      syncCtrl.paused = !syncCtrl.paused;
+      document.getElementById('btnPauseSync').innerHTML = syncCtrl.paused ? '<i data-lucide="play" class="w-4 h-4"></i> Resume' : '<i data-lucide="pause" class="w-4 h-4"></i> Pause';
+      if (window.lucide) lucide.createIcons();
+    });
+    document.getElementById('btnStopSync').addEventListener('click', () => { syncCtrl.abort = true; });
+    document.getElementById('btnPostcodeLookup').addEventListener('click', lookupPostcode);
+    document.getElementById('postcodeInput').addEventListener('keydown', e => { if (e.key === 'Enter') lookupPostcode(); });
+
+    // Chamber
+    document.getElementById('btnPulseWave').addEventListener('click', () => { chamberWave = 1; });
+    document.getElementById('chamberColorMode').addEventListener('change', buildChamberSeats);
+
+    // Modals
+    document.querySelectorAll('[data-close]').forEach(btn => {
+      btn.addEventListener('click', () => document.getElementById(btn.dataset.close).classList.add('hidden'));
+    });
+    document.getElementById('btnAddContact').addEventListener('click', () => openEditModal(null));
+    document.getElementById('btnSaveContact').addEventListener('click', saveEditModal);
+    document.getElementById('btnBulkImport').addEventListener('click', () => document.getElementById('importModal').classList.remove('hidden'));
+    document.getElementById('btnConfirmImport').addEventListener('click', handleBulkImport);
+    document.getElementById('btnHfModal').addEventListener('click', () => document.getElementById('hfModal').classList.remove('hidden'));
+    document.getElementById('btnCopyHfReadme').addEventListener('click', () => copyText(document.getElementById('hfReadmeCode').textContent, 'Copied HF Spaces README.md'));
+
+    // Summary & Corrections
+    document.getElementById('btnCopySummary').addEventListener('click', () => copyText(buildSummaryMarkdown(), 'Copied Markdown summary'));
+    document.getElementById('btnRunCorrections').addEventListener('click', runAutoCorrections);
+    document.getElementById('btnUndoCorrections').addEventListener('click', () => {
+      const prev = state.history.pop();
+      if (!prev) return;
+      state.contacts = prev;
+      state.auditLog.push('Reverted last change.');
+      saveState(); renderAll(); showToast('Undo complete');
+    });
+    document.getElementById('btnResetBaseline').addEventListener('click', () => {
+      state.history.push(JSON.parse(JSON.stringify(state.contacts)));
+      state.contacts = BASELINE_CONTACTS.map(c => ({ ...c }));
+      state.auditLog.push('Reset directory to verified baseline.');
+      saveState(); renderAll(); showToast('Baseline restored', 'amber');
+    });
+
+    // Exports & BCC
+    document.getElementById('btnExportMD').addEventListener('click', exportMD);
+    document.getElementById('btnExportTXT').addEventListener('click', exportTXT);
+    document.getElementById('btnExportCSV').addEventListener('click', exportCSV);
+    document.getElementById('btnExportXLS').addEventListener('click', exportXLS);
+    document.getElementById('btnCopyBCCQuick').addEventListener('click', () => {
+      const em = getSelectedEmails();
+      if (!em.length) { showToast('No valid emails selected', 'amber'); return; }
+      copyText(em.join(', '), `Copied ${em.length} BCC emails`);
+    });
+    document.getElementById('btnSelectPressBcc').addEventListener('click', () => {
+      state.contacts.forEach(c => { if (c.press || c.house === 'Select Committee' || c.house === 'Devolved Legislature') state.selectedIds.add(c.id); });
+      renderAll(); showToast('Selected Press, Committee & Devolved contacts');
+    });
+    document.getElementById('btnChunkCopy').addEventListener('click', () => {
+      const em = getSelectedEmails();
+      if (!em.length) { showToast('No valid emails selected', 'amber'); return; }
+      const chunk = em.slice(state.chunkOffset, state.chunkOffset + 50);
+      copyText(chunk.join(', '), `Copied BCC ${state.chunkOffset + 1}–${state.chunkOffset + chunk.length} of ${em.length}`);
+      state.chunkOffset = (state.chunkOffset + 50 >= em.length) ? 0 : state.chunkOffset + 50;
+      renderBCC();
+    });
+    document.getElementById('btnAppendDossier').addEventListener('click', () => {
+      const checked = WORKSPACE_DOSSIER.filter(d => d.checked);
+      if (!checked.length) { showToast('Check at least one dossier item', 'amber'); return; }
+      const block = '\n\nSupporting Record Links (Google Docs / Drive / NotebookLM):\n' + checked.map(d => `- ${d.title} (${d.kind}, ${d.size}): ${d.url}`).join('\n');
+      document.getElementById('bccBody').value += block;
+      showToast(`Inserted ${checked.length} dossier links`);
+    });
+    document.getElementById('dossierList').addEventListener('change', e => {
+      const cb = e.target.closest('input[data-dossier]');
+      if (!cb) return;
+      const item = WORKSPACE_DOSSIER.find(x => x.id === cb.dataset.dossier);
+      if (item) item.checked = cb.checked;
+    });
+    document.getElementById('btnLaunchMailto').addEventListener('click', () => {
+      const em = getSelectedEmails().slice(0, 60);
+      const to = document.getElementById('bccTo').value.trim();
+      const subj = document.getElementById('bccSubject').value;
+      const body = document.getElementById('bccBody').value;
+      const mailto = `mailto:${encodeURIComponent(to)}?bcc=${encodeURIComponent(em.join(','))}&subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
+      window.open(mailto, '_blank');
+      showToast('Opening email client with BCC draft');
+    });
+    document.getElementById('btnCopyFullDraft').addEventListener('click', () => {
+      const text = `To: ${document.getElementById('bccTo').value}\nBCC: ${getSelectedEmails().join(', ')}\nSubject: ${document.getElementById('bccSubject').value}\n\n${document.getElementById('bccBody').value}`;
+      copyText(text, 'Copied complete draft');
+    });
+  }
+
+  function openEditModal(id) {
+    state.editingId = id;
+    const c = id ? state.contacts.find(x => x.id === id) : { name: '', house: 'House of Commons', party: '', seat: '', email: '', phone: '', fax: '', url: '', address: 'House of Commons, London SW1A 0AA', press: false };
+    document.getElementById('editModalTitle').textContent = id ? 'Edit Contact' : 'Add New Contact';
+    document.getElementById('fName').value = c.name || '';
+    document.getElementById('fHouse').value = c.house || 'Custom';
+    document.getElementById('fParty').value = c.party || '';
+    document.getElementById('fSeat').value = c.seat || '';
+    document.getElementById('fEmail').value = c.email || '';
+    document.getElementById('fPhone').value = c.phone || '';
+    document.getElementById('fFax').value = c.fax || '';
+    document.getElementById('fUrl').value = c.url || '';
+    document.getElementById('fAddress').value = c.address || '';
+    document.getElementById('fPress').checked = !!c.press;
+    document.getElementById('editModal').classList.remove('hidden');
+  }
+
+  function saveEditModal() {
+    const name = document.getElementById('fName').value.trim();
+    if (!name) { showToast('Name / Office is required', 'rose'); return; }
+    state.history.push(JSON.parse(JSON.stringify(state.contacts)));
+    const rec = {
+      id: state.editingId || `custom-${Date.now()}`,
+      name,
+      house: document.getElementById('fHouse').value,
+      party: document.getElementById('fParty').value.trim(),
+      seat: document.getElementById('fSeat').value.trim(),
+      email: document.getElementById('fEmail').value.trim().toLowerCase(),
+      phone: document.getElementById('fPhone').value.trim(),
+      fax: document.getElementById('fFax').value.trim(),
+      url: document.getElementById('fUrl').value.trim(),
+      address: document.getElementById('fAddress').value.trim(),
+      press: document.getElementById('fPress').checked,
+      source: state.editingId ? 'Edited' : 'Custom'
+    };
+    if (state.editingId) {
+      const idx = state.contacts.findIndex(x => x.id === state.editingId);
+      if (idx >= 0) state.contacts[idx] = rec;
+      state.auditLog.push(`Updated "${rec.name}".`);
+    } else {
+      state.contacts.unshift(rec);
+      state.selectedIds.add(rec.id);
+      state.auditLog.push(`Added "${rec.name}".`);
+    }
+    document.getElementById('editModal').classList.add('hidden');
+    saveState(); renderAll(); showToast('Contact saved');
+  }
+
+  function handleBulkImport() {
+    const raw = document.getElementById('importText').value.trim();
+    if (!raw) return;
+    state.history.push(JSON.parse(JSON.stringify(state.contacts)));
+    let added = 0;
+    const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    lines.forEach(line => {
+      if (line.includes(',') && line.split(',').length >= 5) {
+        const parts = line.split(',').map(s => s.trim().replace(/^"|"$/g, ''));
+        const rec = { id: `imp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, name: parts[0], house: parts[1] || 'Custom', party: parts[2] || '', seat: parts[3] || '', email: (parts[4] || '').toLowerCase(), phone: parts[5] || '', fax: parts[6] || '', address: parts[7] || '', url: '', press: false, source: 'Imported' };
+        state.contacts.push(rec); state.selectedIds.add(rec.id); added++;
+      } else {
+        const found = line.match(/[^\s,;<>]+@[^\s,;<>]+\.[^\s,;<>]+/g) || [];
+        found.forEach(em => {
+          const rec = { id: `imp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, name: em.split('@')[0], house: 'Custom', party: '', seat: 'Imported Contact', email: em.toLowerCase(), phone: '', fax: '', address: '', url: '', press: false, source: 'Imported' };
+          state.contacts.push(rec); state.selectedIds.add(rec.id); added++;
+        });
+      }
+    });
+    document.getElementById('importModal').classList.add('hidden');
+    document.getElementById('importText').value = '';
+    state.auditLog.push(`Bulk imported ${added} contacts.`);
+    saveState(); renderAll(); showToast(`Imported ${added} contacts`);
+  }
+
+  function runAutoCorrections() {
+    state.history.push(JSON.parse(JSON.stringify(state.contacts)));
+    let trimmed = 0, deduped = 0;
+    const seen = new Set();
+    const next = [];
+    for (const c of state.contacts) {
+      const emRaw = c.email || '';
+      const emClean = emRaw.trim().toLowerCase().replace(/\s+/g, '');
+      if (emClean !== emRaw) trimmed++;
+      if (emClean && seen.has(emClean)) { deduped++; continue; }
+      if (emClean) seen.add(emClean);
+      next.push({ ...c, name: (c.name || '').trim(), email: emClean, phone: (c.phone || '').trim(), fax: (c.fax || '').trim() });
+    }
+    state.contacts = next;
+    state.auditLog.push(`Auto-corrections: normalized ${trimmed} email field(s), removed ${deduped} duplicate(s).`);
+    saveState(); renderAll(); showToast(`Fixed ${trimmed} field(s), removed ${deduped} duplicate(s)`);
+  }
+
+  // Boot
+  initDefaultBccBody();
+  bindEvents();
+  initBgCanvas();
+  initChamberLoop();
+  renderAll();
+  if (window.lucide) lucide.createIcons();
+})();
+</script>
+</body>
+</html>

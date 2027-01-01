@@ -106,6 +106,7 @@ fun OrchestrationScreen(
     endpointUrl: String, secretKeyAlias: String, status: VenueStatus, notes: String,
   ) -> Unit,
   onDeleteVenue: (VenueConnection) -> Unit,
+  onNavigateProtocol: () -> Unit,
 ) {
   val isAdmin = activeRole == EnterpriseRole.ADMIN
   var selectedTab by remember { mutableIntStateOf(0) }
@@ -156,6 +157,14 @@ fun OrchestrationScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
               )
+              OutlinedButton(
+                onClick = onNavigateProtocol,
+                modifier = Modifier.padding(top = 6.dp).testTag("orch_open_protocol_hub_button"),
+              ) {
+                Icon(Icons.Outlined.Hub, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.size(4.dp))
+                Text("Open Protocol Interoperability Hub")
+              }
             }
           }
         }

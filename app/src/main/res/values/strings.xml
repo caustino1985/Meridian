@@ -9,6 +9,8 @@
     <string name="nav_workflows">Workflows</string>
     <string name="nav_access">Access</string>
     <string name="nav_security">Security</string>
+    <string name="nav_protocol">Protocol Hub</string>
+    <string name="cd_knowledge_graph">ADR protocol and algorithm topology knowledge graph</string>
 
     <!-- Auth / SSO -->
     <string name="auth_brand_subtitle">Enterprise Unified Workspace</string>

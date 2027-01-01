@@ -90,6 +90,7 @@ fun OverviewScreen(
   workflowsState: UiState<List<WorkflowItem>>,
   auditLogsState: UiState<List<AuditLog>>,
   onNavigateOrchestration: () -> Unit,
+  onNavigateProtocol: () -> Unit,
   onNavigateHousing: () -> Unit,
   onNavigateModules: () -> Unit,
   onNavigateWorkflows: () -> Unit,
@@ -287,6 +288,15 @@ fun OverviewScreen(
             modifier = Modifier
               .weight(1f)
               .testTag("quick_action_orchestration"),
+          )
+          QuickActionTile(
+            icon = Icons.Outlined.AccountTree,
+            label = "Protocol Hub",
+            subtitle = "FIX / CUSIP / OSI-P",
+            onClick = onNavigateProtocol,
+            modifier = Modifier
+              .weight(1f)
+              .testTag("quick_action_protocol"),
           )
           QuickActionTile(
             icon = Icons.Outlined.Home,
