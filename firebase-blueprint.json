@@ -1,0 +1,115 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Enterprise SSO user identity and role-based access control profile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document path." },
+        "displayName": { "type": "string", "description": "Full display name from SSO provider." },
+        "email": { "type": "string", "description": "Verified corporate SSO email address." },
+        "role": { "type": "string", "enum": ["ADMIN", "MANAGER", "OPERATOR", "VIEWER"], "description": "Assigned RBAC role." },
+        "department": { "type": "string", "description": "Enterprise department or business unit." },
+        "ssoProvider": { "type": "string", "description": "Federated SSO provider identifier (e.g. google.com)." },
+        "photoUrl": { "type": "string", "description": "Optional profile avatar URL." },
+        "tokenFingerprint": { "type": "string", "description": "Masked SHA-256 fingerprint prefix of encrypted ID token." },
+        "lastSignInAt": { "type": "string", "format": "date-time", "description": "Server timestamp of latest SSO sign-in." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Immutable creation timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last modification timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "email", "role", "department", "ssoProvider", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator grant registry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID of the administrator." },
+        "grantedBy": { "type": "string", "description": "UID of the bootstrapped admin who granted access." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Grant timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "grantedBy", "createdAt"]
+    },
+    "EnterpriseModule": {
+      "title": "EnterpriseModule",
+      "description": "Registered application module merged into the unified Meridian enterprise suite.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Creator UID." },
+        "allowedUids": { "type": "array", "description": "Bounded list of UIDs explicitly authorized to view this module." },
+        "name": { "type": "string", "description": "Display name of the merged app module." },
+        "code": { "type": "string", "description": "Short unique module code." },
+        "category": { "type": "string", "enum": ["OPERATIONS", "FINANCE", "ANALYTICS", "PEOPLE", "SECURITY", "CUSTOM"] },
+        "description": { "type": "string", "description": "Summary of capabilities merged from the legacy app." },
+        "minRole": { "type": "string", "enum": ["ADMIN", "MANAGER", "OPERATOR", "VIEWER"] },
+        "status": { "type": "string", "enum": ["ONLINE", "MAINTENANCE", "DRAFT"] },
+        "version": { "type": "string", "description": "Module semantic version string." },
+        "permissionScope": { "type": "string", "description": "Primary RBAC permission key governing access." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": ["ownerId", "allowedUids", "name", "code", "category", "description", "minRole", "status", "version", "permissionScope", "createdAt", "updatedAt"]
+    },
+    "WorkflowItem": {
+      "title": "WorkflowItem",
+      "description": "Cross-module workflow, deployment, incident, or RBAC role elevation request.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Requester UID." },
+        "ownerName": { "type": "string", "description": "Requester display name." },
+        "moduleId": { "type": "string", "description": "Target module ID or empty for global RBAC requests." },
+        "moduleName": { "type": "string", "description": "Target module display label." },
+        "title": { "type": "string", "description": "Concise request title." },
+        "description": { "type": "string", "description": "Details and business justification." },
+        "requestType": { "type": "string", "enum": ["ACCESS_REQUEST", "CHANGE_REQUEST", "INCIDENT", "DEPLOYMENT"] },
+        "requestedRole": { "type": "string", "enum": ["ADMIN", "MANAGER", "OPERATOR", "VIEWER"] },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"] },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "reviewerUid": { "type": "string", "description": "Admin UID who decided the request." },
+        "reviewerName": { "type": "string", "description": "Reviewer display name." },
+        "reviewNote": { "type": "string", "description": "Reviewer approval or rejection rationale." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": ["ownerId", "ownerName", "moduleId", "moduleName", "title", "description", "requestType", "priority", "status", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable append-only authentication, RBAC, and enterprise activity audit event.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "description": "UID of the user who triggered the event." },
+        "actorName": { "type": "string", "description": "Display name of the actor." },
+        "action": { "type": "string", "enum": ["SSO_SIGN_IN", "SSO_SIGN_OUT", "TOKEN_REFRESH", "VAULT_VERIFIED", "ROLE_UPDATED", "MODULE_CREATED", "MODULE_UPDATED", "MODULE_DELETED", "WORKFLOW_CREATED", "WORKFLOW_APPROVED", "WORKFLOW_REJECTED", "ACCESS_REQUESTED"] },
+        "targetType": { "type": "string", "description": "Resource type impacted." },
+        "targetId": { "type": "string", "description": "Resource ID impacted." },
+        "summary": { "type": "string", "description": "Human-readable audit event summary." },
+        "severity": { "type": "string", "enum": ["INFO", "WARNING", "SECURITY"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server event timestamp." }
+      },
+      "required": ["actorUid", "actorName", "action", "targetType", "targetId", "summary", "severity", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User SSO identity and assigned RBAC role."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Authoritative administrator registry."
+    },
+    "/modules/{moduleId}": {
+      "schema": { "$ref": "#/entities/EnterpriseModule" },
+      "description": "Registry of enterprise app modules merged into Meridian."
+    },
+    "/workflows/{workflowId}": {
+      "schema": { "$ref": "#/entities/WorkflowItem" },
+      "description": "Cross-module approval workflows and access requests."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable enterprise security and auth audit log."
+    }
+  }
+}

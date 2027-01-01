@@ -1,0 +1,70 @@
+<resources>
+    <string name="app_name">Meridian</string>
+
+    <!-- Navigation -->
+    <string name="nav_overview">Overview</string>
+    <string name="nav_modules">Modules</string>
+    <string name="nav_workflows">Workflows</string>
+    <string name="nav_access">Access</string>
+    <string name="nav_security">Security</string>
+
+    <!-- Auth / SSO -->
+    <string name="auth_brand_subtitle">Enterprise Unified Workspace</string>
+    <string name="auth_headline">One identity.\nEvery business system.</string>
+    <string name="auth_description">Access all merged enterprise modules with federated single sign-on, hardware-backed token storage, and zero-trust role-based permissions.</string>
+    <string name="auth_sign_in_google">Sign in with Google SSO</string>
+    <string name="auth_feature_sso_title">Single Sign-On</string>
+    <string name="auth_feature_sso_desc">Federated Google identity with verified session claims.</string>
+    <string name="auth_feature_vault_title">Encrypted Token Vault</string>
+    <string name="auth_feature_vault_desc">AES-256-GCM keys protected by Android Keystore.</string>
+    <string name="auth_feature_rbac_title">Role-Based Access</string>
+    <string name="auth_feature_rbac_desc">Granular permissions enforced in UI and cloud rules.</string>
+    <string name="auth_cancelled_notice">Sign-in was cancelled. Select a corporate Google account to continue.</string>
+    <string name="auth_checking_session">Verifying SSO session…</string>
+
+    <!-- Common Actions -->
+    <string name="action_retry">Retry</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_save">Save</string>
+    <string name="action_submit">Submit</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_approve">Approve</string>
+    <string name="action_reject">Reject</string>
+    <string name="action_close">Close</string>
+    <string name="action_sign_out">Sign Out &amp; Zeroize Vault</string>
+    <string name="action_refresh_token">Refresh SSO Token</string>
+    <string name="action_verify_vault">Verify Vault Integrity</string>
+    <string name="action_request_access">Request Access</string>
+    <string name="action_register_module">Register Module</string>
+    <string name="action_new_workflow">New Request</string>
+
+    <!-- Content Descriptions -->
+    <string name="cd_auth_hero">Abstract dark glass enterprise architecture backdrop</string>
+    <string name="cd_suite_hero">Meridian executive banner artwork</string>
+    <string name="cd_user_avatar">Signed-in user profile avatar</string>
+    <string name="cd_search_modules">Search enterprise modules</string>
+    <string name="cd_clear_search">Clear search query</string>
+    <string name="cd_permission_granted">Permission granted</string>
+    <string name="cd_permission_denied">Permission denied</string>
+    <string name="cd_locked_module">Module access restricted by role</string>
+
+    <!-- Access Restricted -->
+    <string name="access_restricted_title">Access Restricted</string>
+    <string name="access_restricted_default">Your current role does not include permission for this action. Submit an elevation request to your administrator.</string>
+
+    <!-- Empty States -->
+    <string name="empty_modules_title">No modules registered yet</string>
+    <string name="empty_modules_body">Register your previous apps here to unify operations, analytics, finance, and workflows under one identity system.</string>
+    <string name="empty_workflows_title">No workflow requests</string>
+    <string name="empty_workflows_body">Create a change request, deployment ticket, incident log, or role elevation request to track approvals.</string>
+    <string name="empty_audit_title">No audit events recorded</string>
+    <string name="empty_audit_body">Authentication events, token refreshes, module updates, and role changes appear here automatically.</string>
+    <string name="empty_directory_title">Directory restricted</string>
+    <string name="empty_directory_body">Only administrators can browse the organization directory. You can review your own role and request elevated access below.</string>
+
+    <!-- Security Labels -->
+    <string name="security_vault_title">Encrypted Token Vault</string>
+    <string name="security_vault_cipher">Android Keystore · AES-256-GCM</string>
+    <string name="security_audit_title">Immutable Audit Trail</string>
+    <string name="security_sso_session_title">Active SSO Session</string>
+</resources>

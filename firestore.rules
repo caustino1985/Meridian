@@ -1,0 +1,263 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Deny all access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Core Identity & Hardening Helpers ---
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'bizcaustin@gmail.com';
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && (isBootstrappedAdmin() || exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidRole(role) {
+      return role in ['ADMIN', 'MANAGER', 'OPERATOR', 'VIEWER'];
+    }
+
+    function isRecentTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Entity Validation Blueprints ---
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+        && isValidRole(data.role)
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 60
+        && data.ssoProvider is string && data.ssoProvider.size() >= 1 && data.ssoProvider.size() <= 40
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500))
+        && (!('tokenFingerprint' in data) || (data.tokenFingerprint is string && data.tokenFingerprint.size() <= 64))
+        && (!('lastSignInAt' in data) || isRecentTimestamp(data.lastSignInAt))
+        && isRecentTimestamp(data.createdAt)
+        && isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidAdminRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.grantedBy is string && data.grantedBy == request.auth.uid
+        && isRecentTimestamp(data.createdAt);
+    }
+
+    function isValidModule(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.allowedUids is list && data.allowedUids.size() >= 1 && data.allowedUids.size() <= 50
+        && data.allowedUids[0] is string
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 60
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 20
+        && data.category in ['OPERATIONS', 'FINANCE', 'ANALYTICS', 'PEOPLE', 'SECURITY', 'CUSTOM']
+        && data.description is string && data.description.size() <= 300
+        && isValidRole(data.minRole)
+        && data.status in ['ONLINE', 'MAINTENANCE', 'DRAFT']
+        && data.version is string && data.version.size() >= 1 && data.version.size() <= 20
+        && data.permissionScope is string && data.permissionScope.size() >= 2 && data.permissionScope.size() <= 40
+        && isRecentTimestamp(data.createdAt)
+        && isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidWorkflow(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80
+        && data.moduleId is string && data.moduleId.size() <= 128
+        && data.moduleName is string && data.moduleName.size() >= 1 && data.moduleName.size() <= 60
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 100
+        && data.description is string && data.description.size() <= 500
+        && data.requestType in ['ACCESS_REQUEST', 'CHANGE_REQUEST', 'INCIDENT', 'DEPLOYMENT']
+        && (!('requestedRole' in data) || isValidRole(data.requestedRole))
+        && data.priority in ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']
+        && data.status in ['PENDING', 'APPROVED', 'REJECTED']
+        && (!('reviewerUid' in data) || (data.reviewerUid is string && data.reviewerUid.size() <= 128))
+        && (!('reviewerName' in data) || (data.reviewerName is string && data.reviewerName.size() <= 80))
+        && (!('reviewNote' in data) || (data.reviewNote is string && data.reviewNote.size() <= 300))
+        && isRecentTimestamp(data.createdAt)
+        && isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidAuditLog(data) {
+      return data.actorUid is string && data.actorUid == request.auth.uid
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 80
+        && data.action in [
+          'SSO_SIGN_IN', 'SSO_SIGN_OUT', 'TOKEN_REFRESH', 'VAULT_VERIFIED',
+          'ROLE_UPDATED', 'MODULE_CREATED', 'MODULE_UPDATED', 'MODULE_DELETED',
+          'WORKFLOW_CREATED', 'WORKFLOW_APPROVED', 'WORKFLOW_REJECTED', 'ACCESS_REQUESTED'
+        ]
+        && data.targetType is string && data.targetType.size() >= 1 && data.targetType.size() <= 40
+        && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 240
+        && data.severity in ['INFO', 'WARNING', 'SECURITY']
+        && isRecentTimestamp(data.createdAt);
+    }
+
+    // --- /users/{userId}: PII-isolated profiles & RBAC roles ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && incoming().userId == request.auth.uid
+        && incoming().keys().hasAll(['userId', 'displayName', 'email', 'role', 'department', 'ssoProvider', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['userId', 'displayName', 'email', 'role', 'department', 'ssoProvider', 'photoUrl', 'tokenFingerprint', 'lastSignInAt', 'createdAt', 'updatedAt'])
+        && isValidUserProfile(incoming())
+        && (incoming().role == 'VIEWER' || (incoming().role == 'ADMIN' && isBootstrappedAdmin()));
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && (
+          // Action: User updates own profile metadata & token fingerprint (role strictly immutable!)
+          (isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'department', 'ssoProvider', 'photoUrl', 'tokenFingerprint', 'lastSignInAt', 'updatedAt']))
+          ||
+          // Action: Admin updates RBAC role or department (admin cannot demote themselves)
+          (isAdmin()
+            && (userId != request.auth.uid || incoming().role == existing().role)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'department', 'updatedAt']))
+        );
+
+      allow delete: if isAdmin() && isValidId(userId) && userId != request.auth.uid;
+    }
+
+    // --- /admins/{adminUid}: Trusted admin grant registry ---
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isBootstrappedAdmin()
+        && isValidId(adminUid)
+        && incoming().userId == adminUid
+        && incoming().keys().hasAll(['userId', 'grantedBy', 'createdAt'])
+        && incoming().keys().hasOnly(['userId', 'grantedBy', 'createdAt'])
+        && isValidAdminRecord(incoming());
+
+      allow update: if false;
+      allow delete: if isBootstrappedAdmin() && isValidId(adminUid) && adminUid != request.auth.uid;
+    }
+
+    // --- /modules/{moduleId}: Merged enterprise app registry ---
+    match /modules/{moduleId} {
+      allow get: if isSignedIn()
+        && isValidId(moduleId)
+        && (isAdmin() || existing().ownerId == request.auth.uid || request.auth.uid in existing().allowedUids);
+
+      allow list: if isSignedIn()
+        && (isAdmin() || resource.data.ownerId == request.auth.uid || request.auth.uid in resource.data.allowedUids);
+
+      allow create: if isSignedIn()
+        && isValidId(moduleId)
+        && incoming().ownerId == request.auth.uid
+        && request.auth.uid in incoming().allowedUids
+        && incoming().keys().hasAll(['ownerId', 'allowedUids', 'name', 'code', 'category', 'description', 'minRole', 'status', 'version', 'permissionScope', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'allowedUids', 'name', 'code', 'category', 'description', 'minRole', 'status', 'version', 'permissionScope', 'createdAt', 'updatedAt'])
+        && isValidModule(incoming());
+
+      allow update: if isSignedIn()
+        && isValidId(moduleId)
+        && isValidModule(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && (isAdmin() || existing().ownerId == request.auth.uid)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['allowedUids', 'name', 'code', 'category', 'description', 'minRole', 'status', 'version', 'permissionScope', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(moduleId) && (isAdmin() || existing().ownerId == request.auth.uid);
+    }
+
+    // --- /workflows/{workflowId}: Cross-module approvals & RBAC requests ---
+    match /workflows/{workflowId} {
+      allow get: if isSignedIn()
+        && isValidId(workflowId)
+        && (isAdmin() || existing().ownerId == request.auth.uid);
+
+      allow list: if isSignedIn()
+        && (isAdmin() || resource.data.ownerId == request.auth.uid);
+
+      allow create: if isSignedIn()
+        && isValidId(workflowId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'PENDING'
+        && !('reviewerUid' in incoming())
+        && !('reviewerName' in incoming())
+        && !('reviewNote' in incoming())
+        && incoming().keys().hasAll(['ownerId', 'ownerName', 'moduleId', 'moduleName', 'title', 'description', 'requestType', 'priority', 'status', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'ownerName', 'moduleId', 'moduleName', 'title', 'description', 'requestType', 'requestedRole', 'priority', 'status', 'createdAt', 'updatedAt'])
+        && isValidWorkflow(incoming());
+
+      allow update: if isSignedIn()
+        && isValidId(workflowId)
+        && isValidWorkflow(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && (
+          // Action: Owner edits request while still PENDING
+          (existing().ownerId == request.auth.uid
+            && existing().status == 'PENDING'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'priority', 'updatedAt']))
+          ||
+          // Action: Admin approves or rejects (terminal lock enforced for non-admins)
+          (isAdmin()
+            && incoming().status in ['APPROVED', 'REJECTED']
+            && incoming().reviewerUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewerUid', 'reviewerName', 'reviewNote', 'updatedAt']))
+        );
+
+      allow delete: if isSignedIn()
+        && isValidId(workflowId)
+        && (isAdmin() || (existing().ownerId == request.auth.uid && existing().status == 'PENDING'));
+    }
+
+    // --- /auditLogs/{logId}: Immutable security & auth event ledger ---
+    match /auditLogs/{logId} {
+      allow get: if isSignedIn()
+        && isValidId(logId)
+        && (isAdmin() || existing().actorUid == request.auth.uid);
+
+      allow list: if isSignedIn()
+        && (isAdmin() || resource.data.actorUid == request.auth.uid);
+
+      allow create: if isSignedIn()
+        && isValidId(logId)
+        && incoming().actorUid == request.auth.uid
+        && incoming().keys().hasAll(['actorUid', 'actorName', 'action', 'targetType', 'targetId', 'summary', 'severity', 'createdAt'])
+        && incoming().keys().hasOnly(['actorUid', 'actorName', 'action', 'targetType', 'targetId', 'summary', 'severity', 'createdAt'])
+        && isValidAuditLog(incoming())
+        && (!(incoming().action in ['ROLE_UPDATED', 'WORKFLOW_APPROVED', 'WORKFLOW_REJECTED']) || isAdmin());
+
+      allow update, delete: if false;
+    }
+  }
+}
